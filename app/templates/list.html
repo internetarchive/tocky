@@ -57,11 +57,17 @@
             scrollbar-width: thin;
         }
 
-        .p-toolbar.tocky-footer-toolbar {
+
+        .tocky-sticky-footers {
             position: sticky;
-            bottom: 10px;
-            left: 0;
+            bottom: 0;
             z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .p-toolbar.tocky-footer-toolbar {
             padding: 6px;
             border-radius: 100px;
             max-width: 600px;
@@ -89,11 +95,14 @@
             :loading="loading"
             :value="records"
 
+            v-model:selection="selectedJobs"
+
             :filters="filters"
             filter-display="menu"
             lazy
             @filter="handleFilter"
         >
+            <p-column selection-mode="multiple" header-style="width: 3rem"></p-column>
             <p-column field="id" header="ID">
                 <template #body="{ data }">
                     #{{ data.id }}
@@ -189,25 +198,40 @@
             </p-column>
         </p-data-table>
 
-        <p-toolbar class="tocky-footer-toolbar">
-            <template #end>
-                <p-button
-                    icon="pi pi-calculator"
-                    label="Stats"
-                    text
-                    rounded
-                    @click="showStats()"
-                ></p-button>
-            </template>
-            <template #center>
-                <p-paginator
-                    :first="offset"
-                    :rows="limit"
-                    :total-records="max_id"
-                    @page="handlePageChange"
-                ></p-paginator>
-            </template>
-        </p-toolbar>
+        <div class="tocky-sticky-footers">
+            <p-toolbar class="tocky-footer-toolbar" v-if="selectedJobs.length">
+                <template #center>
+                    {{ selectedJobs.length }} selected
+                    <p-button
+                        label="Clear"
+                        text
+                        rounded
+                        @click="selectedJobs = []"
+                        :disabled="!selectedJobs.length"
+                    ></p-button>
+                </template>
+            </p-toolbar>
+
+            <p-toolbar class="tocky-footer-toolbar">
+                <template #end>
+                    <p-button
+                        icon="pi pi-calculator"
+                        label="Stats"
+                        text
+                        rounded
+                        @click="showStats()"
+                    ></p-button>
+                </template>
+                <template #center>
+                    <p-paginator
+                        :first="offset"
+                        :rows="limit"
+                        :total-records="max_id"
+                        @page="handlePageChange"
+                    ></p-paginator>
+                </template>
+            </p-toolbar>
+        </div>
 
         <p-dialog v-model:visible="dialogVisible" header="Full Record" :modal="true" :style="{ 'min-width': '50vw' }">
             <pre>{{ fullRecord }}</pre>
@@ -248,6 +272,7 @@
                     max_id: 1000,
 
                     records: [],
+                    selectedJobs: [],
                     watchedRecords: {},
                     watchedRecordsTimeout: null,
                     maxWatch: 3 * 60_000,
