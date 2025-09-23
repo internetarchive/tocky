@@ -37,19 +37,19 @@
             95% { opacity: 0; }
         }
 
-        td:nth-child(5) .tocky-copy-button {
+        td:nth-child(6) .tocky-copy-button {
             opacity: 0;
             transition: opacity 0.2s;
         }
-        td:nth-child(5):hover .tocky-copy-button {
+        td:nth-child(6):hover .tocky-copy-button {
             opacity: 1;
         }
 
-        td:nth-child(5) .tocky-filter-button {
+        td:nth-child(6) .tocky-filter-button {
             opacity: 0;
             transition: opacity 0.2s;
         }
-        td:nth-child(5):hover .tocky-filter-button {
+        td:nth-child(6):hover .tocky-filter-button {
             opacity: 1;
         }
 
@@ -186,20 +186,25 @@
                     </span>
                 </template>
             </p-column>
-            <p-column field="record" header="Record">
-                <template #body="{ data }">
-                    <p-button text size="small" @click="showFullRecord(data)">View JSON</p-button>
-                </template>
-            </p-column>
             <p-column header="Actions">
                 <template #body="{ data }">
+                    <p-button text size="small" @click="showFullRecord(data)">View JSON</p-button>
+                    <p-button
+                        text
+                        size="small"
+                        label="Re-extract"
+                        @click="reExtractToc(data)"
+                        :loading="reExtracting[data.id]"
+                        :icon="reExtracting[data.id] ? 'pi pi-spin pi-spinner' : ''"
+                        :disabled="isRunning(data) || reExtracting[data.id]"
+                    ></p-button>
                     <p-button text as="a" size="small" :href="`[[ TOCKY_APPLICATION_ROOT ]]/review/${data.id}`">Review</p-button>
                 </template>
             </p-column>
         </p-data-table>
 
         <div class="tocky-sticky-footers">
-            <p-toolbar class="tocky-footer-toolbar" v-if="selectedJobs.length">
+            <p-toolbar class="tocky-footer-toolbar" v-if="selectedJobs.length" style="padding: 0 6px;">
                 <template #center>
                     {{ selectedJobs.length }} selected
                     <p-button
@@ -278,6 +283,9 @@
                     maxWatch: 3 * 60_000,
                     watchStart: 0,
 
+                    /** @type {Object<string, boolean>} Mapping of ID to re-extraction loading state */
+                    reExtracting: {},
+
                     dialogVisible: false,
                     fullRecord: '',
                     loading: false,
@@ -333,6 +341,32 @@
                 };
             },
             methods: {
+                async reExtractToc(job) {
+                    if (!TockyShared.getApiKey(true)) {
+                        return;
+                    }
+
+                    this.reExtracting[job.id] = true;
+                    await TockyShared.apiSubmit('[[ TOCKY_APPLICATION_ROOT ]]', {
+                        input_book: {
+                            ia_id: job.record.ocaid,
+                        },
+                        detector: {
+                            type: job.record.detector.type,
+                            options: job.record.detector.options,
+                        },
+                        extractor: {
+                            type: job.record.extractor.type,
+                            options: job.record.extractor.options,
+                        },
+                    });
+                    // Wait a second
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                    this.reExtracting[job.id] = false;
+
+                    // and go the list page after submitting
+                    location.href = `[[ TOCKY_APPLICATION_ROOT ]]/list`;
+                },
                 async apiList(params) {
                     const response = await fetch(`[[ TOCKY_APPLICATION_ROOT ]]/api/list?${new URLSearchParams(params)}`);
                     return await response.json();
