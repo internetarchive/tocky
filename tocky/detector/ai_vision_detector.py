@@ -7,6 +7,7 @@ from typing import Literal
 import math
 
 from PIL import Image, ImageDraw, ImageFont
+from openai import NOT_GIVEN
 
 from tocky.detector import AbstractDetector
 from tocky.utils.ia import get_book_images
@@ -28,10 +29,11 @@ Please output only JSON of this format: { "toc_pages": [7,8], "notes": "<anythin
 
 @dataclass
 class AiVisionDetectorOptions:
-    model: LLMSpecifier | str = "openai/gpt-5-nano"
+    model: LLMSpecifier | str = "openai/gpt-5-mini"
     max_tokens: int = 200
     image_size: tuple[int, int] = (2 * 512, 3 * 512)
     page_width: int = 165
+    reasoning_effort: Literal['none', 'low', 'medium', 'high'] | None = None
 
 class AiVisionDetector(AbstractDetector[AiVisionDetectorOptions]):
     """
@@ -76,6 +78,7 @@ class AiVisionDetector(AbstractDetector[AiVisionDetectorOptions]):
         response = self.log_llm_expense(self.model, hit_llm)(
             self.P.model,
             system_prompt=SYSTEM_PROMPT,
+            reasoning_effort=self.P.reasoning_effort or NOT_GIVEN,
             messages=[
                 {
                     "role": "user",

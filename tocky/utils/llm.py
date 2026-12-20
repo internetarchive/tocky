@@ -1,7 +1,4 @@
-from dataclasses import dataclass
-import math
 from typing import Iterable, Literal, overload
-import openai
 from openai.types.chat import (
     ChatCompletionMessageParam,
     ChatCompletionChunk,
@@ -206,9 +203,13 @@ def hit_llm(
     system_prompt: str | None = None,
 ):
     client, model = llm.split("/", 1)
+    _reasoning_effort = reasoning_effort
     match client:
         case "openai":
             llm_client = env.openai_client
+            if _reasoning_effort == "none":
+                # OpenAI does not support 'none' as a reasoning effort
+                _reasoning_effort = "minimal"
         case "google":
             llm_client = env.gemini_openai_client
         case _:
@@ -218,7 +219,7 @@ def hit_llm(
         model=model,
         # This is failing because the official OpenAI client does not allow for 'none'
         # as a reasoning effort, but the Gemini OpenAI client does allow it.
-        reasoning_effort=reasoning_effort,  # type: ignore
+        reasoning_effort=_reasoning_effort,  # type: ignore
         messages=[
             *(
                 [
