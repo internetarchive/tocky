@@ -3,9 +3,12 @@ services:
     build:
       context: .
       dockerfile: ./app/Dockerfile
+    # .env.prod is committed (non-secret prod settings). Secrets live in
+    # .env.local, which exists only on the server (never rsynced/committed).
     env_file:
-      - .env
-      - .env.local
+      - path: .env.prod
+      - path: .env.local
+        required: false
     environment:
       - TOCKY_QUEUE_DB_PATH=/data/database.db
       - IA_CONFIG_FILE=/run/secrets/ia_config

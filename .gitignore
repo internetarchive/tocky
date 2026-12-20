@@ -1,4 +1,5 @@
-# Private
+# Private (real secrets/local config; copy .env.example to .env)
+.env
 *.local
 ia_config.ini
 data/

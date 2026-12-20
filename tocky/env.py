@@ -111,7 +111,7 @@ class TockyEnv:
         APP_ENV = os.environ.get('APP_ENV', '.env')
         if APP_ENV and APP_ENV != '.env':
             print(f"Loading environment variables from {APP_ENV}...")
-            load_dotenv(APP_ENV, override=True)
+            load_dotenv(project_root / APP_ENV, override=True)
         local_overrides = Path(project_root / f"{APP_ENV}.local")
         if local_overrides.exists():
             print(f"Loading local overrides from {local_overrides}...")
