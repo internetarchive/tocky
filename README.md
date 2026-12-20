@@ -74,16 +74,14 @@ with closing(app.get_conn()) as conn:
 Removing a book from the queue:
 
 ```py
-import app
-from contextlib import closing
+from app.db.utils import DbContext
 
-with closing(app.get_conn()) as conn:
-    with closing(conn.cursor()) as cur:
-        cur.execute("""
-            DELETE FROM toc_queue
-            WHERE id = '847'
-        """)
-        conn.commit()
+with DbContext() as (conn, cur):
+    cur.execute("""
+        DELETE FROM toc_queue
+        WHERE id = '847'
+    """)
+    conn.commit()
 ```
 
 ### Releases
