@@ -78,6 +78,17 @@ class InMemoryExpenseTracker(ExpenseTracker):
         return None
     
     def report(self):
+        if not self.expenses:
+            print("No expenses recorded.")
+            return
+
+        total_cost = sum(expense.cost for expense in self.expenses) / 1_000_000 / 100 / 100
+        print(f"Total cost: ${total_cost:.8f}")
+        print(f"Average cost: ${total_cost / len(self.expenses):.8f} over {len(self.expenses)} entries")
+        total_duration = sum(expense.duration for expense in self.expenses) / 1000
+        print(f"Total duration: {total_duration:.2f} seconds")
+        print(f"Average duration: {total_duration / len(self.expenses):.2f} seconds over {len(self.expenses)} entries")
+
         print("Phase\tCost ($)\tDuration (s)\tRecord")
         for expense in self.expenses:
             cost = expense.cost / 1_000_000 / 100 / 100
