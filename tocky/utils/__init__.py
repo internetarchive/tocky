@@ -65,24 +65,22 @@ def run_with_result_stats(func: Callable[[], T]) -> ResultStat[T]:
         error = None
     except Exception as e:
         error = e
-    finally:
-        end = time()
-        dur = end - start
-        if error is None:
-            return ResultStatSuccess(
-                success=True,
-                time=dur,
-                result=cast(T, result),
-                error=None,
-                traceback=None,
-            )
-        else:
-            return ResultStatError(
-                success=False,
-                time=dur,
-                result=None,
-                error=error,
-            )
+    dur = time() - start
+    if error is None:
+        return ResultStatSuccess(
+            success=True,
+            time=dur,
+            result=cast(T, result),
+            error=None,
+            traceback=None,
+        )
+    else:
+        return ResultStatError(
+            success=False,
+            time=dur,
+            result=None,
+            error=error,
+        )
 
 
 @dataclass

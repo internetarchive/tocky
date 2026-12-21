@@ -173,14 +173,15 @@ def place_images_in_grid(
             img_to_place = img
             target_size = (image_width, image_height)
 
-        img_resized = img_to_place.resize(target_size, Image.ANTIALIAS)
+        img_resized = img_to_place.resize(target_size, Image.LANCZOS)
 
         # Create a drawing context to draw on the resized image
         draw_img = ImageDraw.Draw(img_resized)
 
         # Define the text to draw
         text = str(i)
-        text_width, text_height = draw_img.textsize(text, font=font)
+        left, top, right, bottom = draw_img.textbbox((0, 0), text, font=font)
+        text_width, text_height = right - left, bottom - top
 
         # Calculate position for text, rectangle size and draw a white rectangle behind the text
         text_x, text_y = 5, 5
@@ -222,11 +223,11 @@ def proportional_squish_to_square(img: Image.Image, size: int) -> Image.Image:
     src_w, src_h = img.size
     if src_h <= 0:
         # Fallback: simple squish if something odd happens
-        return img.resize((size, size), Image.ANTIALIAS)
+        return img.resize((size, size), Image.LANCZOS)
 
     # First, resize horizontally to the target width while keeping original height.
     # We ignore aspect ratio horizontally only; vertical distribution is handled below.
-    horiz_resized = img.resize((size, src_h), Image.ANTIALIAS)
+    horiz_resized = img.resize((size, src_h), Image.LANCZOS)
 
     # Prepare the destination image
     dest = Image.new(horiz_resized.mode if horiz_resized.mode in ("RGB", "RGBA") else "RGB", (size, size))
@@ -278,7 +279,7 @@ def concatenate_and_resize(images, target_height=512):
     x_offset = 0
     for img in images:
         new_width = int(img.size[0] * scale_factor)
-        resized_img = img.resize((new_width, target_height), Image.ANTIALIAS)
+        resized_img = img.resize((new_width, target_height), Image.LANCZOS)
 
         # Paste the resized image into the combined image
         combined_image.paste(resized_img, (x_offset, 0))

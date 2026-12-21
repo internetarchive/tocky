@@ -38,6 +38,16 @@ flowchart TD
 
 ## Development
 
+Requires Python 3.12+ (the Docker image uses 3.14) and Poetry 2.
+
+Running the app in docker:
+
+```bash
+cp .env.example .env.local  # then fill in TOCKY_PUBLIC_URL, TOCKY_INTERNAL_URL, keys, etc.
+touch ia_config.ini         # or a real `ia configure` file; anonymous works for public books
+docker compose up --build   # for tesseract: docker compose build --build-arg OCR_ENGINES=tesseract
+```
+
 Activate the virtual environment:
 
 ```bash

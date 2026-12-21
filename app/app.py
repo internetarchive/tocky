@@ -162,11 +162,11 @@ def push(content: dict = Body(...), _=Depends(requires_key)):
 
 @tocky_router.get('/batches', response_class=HTMLResponse)
 def batches(request: Request):
-    return templates.TemplateResponse('batches.html', {"request": request})
+    return templates.TemplateResponse(request, 'batches.html')
 
 @tocky_router.get('/list', response_class=HTMLResponse)
 def list_view(request: Request):
-    return templates.TemplateResponse('list.html', {"request": request})
+    return templates.TemplateResponse(request, 'list.html')
 
 ALLOWED_FILTERS = ('id', 'state', 'batch_id', 'assignee', 'record.status', 'record.human_validation', 'record.ocaid')
 
@@ -339,15 +339,15 @@ def stats(
 
 @tocky_router.get('/review', response_class=HTMLResponse)
 def review(request: Request):
-    return templates.TemplateResponse('review.html', {"request": request})
+    return templates.TemplateResponse(request, 'review.html')
 
 @tocky_router.get('/review/{id}', response_class=HTMLResponse)
 def review_single(id: int, request: Request):
-    return templates.TemplateResponse('review.html', {"request": request, "id": id})
+    return templates.TemplateResponse(request, 'review.html', {"id": id})
 
 @tocky_router.get('/submit', response_class=HTMLResponse)
 def submit(request: Request):
-    return templates.TemplateResponse('submit.html', {"request": request})
+    return templates.TemplateResponse(request, 'submit.html')
 
 def generate_stream(server_response):
     for chunk in server_response.iter_content(chunk_size=4096):
