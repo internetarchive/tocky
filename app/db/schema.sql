@@ -24,8 +24,8 @@ CREATE TABLE toc_queue (
     batch_id INTEGER,
     -- PID with the create_time. E.g. "123#1749368288.537638"
     process_id_str VARCHAR(255),
-    FOREIGN KEY (batch_id) REFERENCES batches(id)
     record JSON NOT NULL,
+    FOREIGN KEY (batch_id) REFERENCES batches(id)
 );
 
 CREATE TABLE expenses (
