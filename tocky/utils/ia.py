@@ -5,7 +5,7 @@ import itertools
 import json
 import re
 import sys
-from typing import Any, Literal, TypedDict, cast
+from typing import Any, Literal, NotRequired, TypedDict, cast
 import httpx
 from internetarchive import get_session
 from PIL import Image
@@ -27,8 +27,10 @@ ia_session = get_session()
 class IaMetadata(TypedDict):
   identifier: str
   ppi: str
-  language: str | list[str]
+  language: NotRequired[str | list[str]]
   """Usually 3 letter MARC code"""
+  ocr_detected_lang: NotRequired[str]
+  """ISO 639-1 code, eg 'en'"""
   title: str
   imagecount: str
 
@@ -101,15 +103,26 @@ def get_page_scan(
     jp2_zip = get_main_jp2_zip(full_metadata)
     image = get_page_image(ocaid, leaf_num, ext=ext, reduce=reduce, quality=quality, jp2_zip=jp2_zip)
 
-  md_lang = full_metadata['metadata']['language']
-  lang = md_lang if isinstance(md_lang, str) else md_lang[0]
-
   return PageScan(
     uri=f'https://archive.org/details/{ocaid}#page/leaf{leaf_num}',
     image=image,
     dpi=int(full_metadata['metadata'].get('ppi') or get_ppi_from_djvu_xml(ocaid)),
-    lang=ia_language_to_iso639_2_code(lang) or 'eng',
+    lang=get_ia_language(full_metadata['metadata']),
   )
+
+
+def get_ia_language(metadata: IaMetadata) -> str:
+  """
+  The item's language as an ISO 639-2 code. Not every item has a `language`; fall
+  back to the language the OCR detected, then to English.
+  """
+  for field in ('language', 'ocr_detected_lang'):
+    value = metadata.get(field)
+    if isinstance(value, list):
+      value = value[0] if value else None
+    if value and (code := ia_language_to_iso639_2_code(value)):
+      return code
+  return 'eng'
 
 
 def get_main_jp2_zip(ocaid_or_metadata: str | IaFullMetadata) -> str:
@@ -148,6 +161,9 @@ def get_book_images(
 def ia_language_to_iso639_2_code(lang: str) -> str | None:
   if len(lang) == 3:
     return lang
+  elif len(lang) == 2:
+    language = pycountry.languages.get(alpha_2=lang)
+    return language.alpha_3 if language else None
   else:
     language = pycountry.languages.get(name=lang)
     if language:
