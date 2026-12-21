@@ -115,7 +115,7 @@ class AiExtractor(AbstractExtractor[AiExtractorOptions]):
     new_ocr = ocr_djvu_page(get_page_scan(ocaid, leaf_num), engine=self.P.ocr_engine)
     old_ocr_el = root.find('.//HIDDENTEXT')
     new_ocr_el = etree.fromstring(new_ocr).find('.//HIDDENTEXT')
-    assert old_ocr_el and new_ocr_el
+    assert old_ocr_el is not None and new_ocr_el is not None
     if (avg_ocr_conf(new_ocr_el) or 100) > (avg_ocr_conf(old_ocr_el) or 0):
       root.replace(old_ocr_el, new_ocr_el)
 

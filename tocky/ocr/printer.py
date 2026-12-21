@@ -164,6 +164,9 @@ def ocr_printer_canvas(djvu_page: str | etree._Element) -> str:
 
 
     regions = build_index(conv_factor, line_rounding_size)
+    # An empty index has inverted bounds (min > max), which rtree refuses to query
+    if regions.get_size() == 0:
+        return ""
     crunch_solos(regions)
     canvas = build_canvas(regions, canvas_width, canvas_height)
 
