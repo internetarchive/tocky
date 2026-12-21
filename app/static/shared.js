@@ -1,9 +1,9 @@
 // @ts-check
-import sanitizeHtml from "https://esm.sh/sanitize-html@2.17.0";
-import _ from "https://esm.sh/lodash@4.17.21";
-import {reactive} from "https://esm.sh/vue@3.4.38";
+import sanitizeHtml from "https://esm.sh/sanitize-html@2.19.0";
+import _ from "https://esm.sh/lodash@4.18.1";
+import {reactive} from "https://esm.sh/vue@3.5.48";
 import { Marked } from "https://esm.sh/marked@16.3.0";
-import katexExtension from "https://esm.sh/marked-katex-extension@5.1.5";
+import katexExtension from "https://esm.sh/marked-katex-extension@5.1.13?deps=katex@0.18.11,marked@16.3.0";
 
 const TockyShared = {};
 
@@ -227,7 +227,7 @@ TockyShared.StateTag = {
     }
 };
 
-/** @type {import('https://esm.sh/vue@3.4.38').Component} */
+/** @type {import('https://esm.sh/vue@3.5.48').Component} */
 TockyShared.Md = {
     template: `
         <template v-if="renderedMarkdown !== content">
@@ -904,7 +904,7 @@ TockyShared.PageSelector = {
     }
 };
 
-/** @type {import('https://esm.sh/vue@3.4.38').Component} */
+/** @type {import('https://esm.sh/vue@3.5.48').Component} */
 TockyShared.ExpensesTable = {
     template: `
         <p-data-table
@@ -960,7 +960,7 @@ TockyShared.ExpensesTable = {
     },
 };
 
-/** @type {import('https://esm.sh/vue@3.4.38').Component} */
+/** @type {import('https://esm.sh/vue@3.5.48').Component} */
 TockyShared.MiddleTruncate = {
     mounted(el, binding) {
         const text = el.innerText;
@@ -973,7 +973,7 @@ TockyShared.MiddleTruncate = {
     }
 };
 
-/** @type {import('https://esm.sh/vue@3.4.38').Component} */
+/** @type {import('https://esm.sh/vue@3.5.48').Component} */
 TockyShared.IaLink = {
     template: `
         <p-button-group>
@@ -992,7 +992,7 @@ TockyShared.IaLink = {
     },
 };
 
-/** @type {import('https://esm.sh/vue@3.4.38').Component} */
+/** @type {import('https://esm.sh/vue@3.5.48').Component} */
 TockyShared.Header = {
     template: `
         <p-menubar class="app-toolbar" :model="nav_options">
