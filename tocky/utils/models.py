@@ -34,6 +34,12 @@ class LLMModel:
     can_output_images: bool = False
 
     is_deprecated: bool = False
+    """Still served by the provider, but scheduled for shutdown"""
+
+    is_discontinued: bool = False
+    """No longer served by the provider; kept for inspecting old runs"""
+
+    shutdown_date: datetime | None = None
 
     supports_chat_completion_api: bool = True
     supports_responses_api: bool = True
@@ -62,7 +68,115 @@ class LLMModel:
 d = datetime.fromisoformat
 
 LLM_MODELS: list[LLMModel] = [
-    # See https://platform.openai.com/docs/pricing
+    # See https://developers.openai.com/api/docs/pricing
+    # and https://developers.openai.com/api/docs/deprecations
+    LLMModel(
+        provider="openai",
+        model="gpt-6-luna",
+        input_price_pm=10_00,
+        cached_input_price_pm=1_00,
+        output_price_pm=50_00,
+        supports_temperature=False,
+        can_input_images=True,
+        supports_reasoning=True,
+        context_window_tokens=1_050_000,
+        max_output_tokens=128_000,
+        knowledge_cutoff=d("2026-05-18"),
+    ),
+    LLMModel(
+        provider="openai",
+        model="gpt-6.1-terra",
+        input_price_pm=1_00_00,
+        cached_input_price_pm=5_00,
+        output_price_pm=5_00_00,
+        supports_temperature=False,
+        can_input_images=True,
+        supports_reasoning=True,
+        context_window_tokens=1_050_000,
+        max_output_tokens=128_000,
+        knowledge_cutoff=d("2026-06-01"),
+    ),
+    LLMModel(
+        provider="openai",
+        model="gpt-6.2-sol",
+        input_price_pm=2_00_00,
+        cached_input_price_pm=10_00,
+        output_price_pm=10_00_00,
+        supports_temperature=False,
+        can_input_images=True,
+        supports_reasoning=True,
+        context_window_tokens=1_050_000,
+        max_output_tokens=128_000,
+        knowledge_cutoff=d("2026-06-01"),
+    ),
+    LLMModel(
+        provider="openai",
+        model="gpt-6.3-astra",
+        input_price_pm=8_00_00,
+        cached_input_price_pm=40_00,
+        output_price_pm=40_00_00,
+        supports_temperature=False,
+        can_input_images=True,
+        can_input_audio=True,
+        supports_reasoning=True,
+        context_window_tokens=1_050_000,
+        max_output_tokens=128_000,
+        knowledge_cutoff=d("2026-05-18"),
+    ),
+    # Deprecated: still served until shutdown_date; replacement gpt-6-luna
+    LLMModel(
+        provider="openai",
+        model="gpt-4.1",
+        input_price_pm=2_00_00,
+        cached_input_price_pm=50_00,
+        output_price_pm=8_00_00,
+        can_input_images=True,
+        is_deprecated=True,
+        shutdown_date=d("2027-01-14"),
+        context_window_tokens=1_047_576,
+        max_output_tokens=32_768,
+        knowledge_cutoff=d("2024-06-01"),
+    ),
+    LLMModel(
+        provider="openai",
+        model="gpt-4.1-mini",
+        input_price_pm=40_00,
+        cached_input_price_pm=10_00,
+        output_price_pm=1_60_00,
+        can_input_images=True,
+        is_deprecated=True,
+        shutdown_date=d("2027-01-14"),
+        context_window_tokens=1_047_576,
+        max_output_tokens=32_768,
+        knowledge_cutoff=d("2024-06-01"),
+    ),
+    LLMModel(
+        provider="openai",
+        model="gpt-4o",
+        input_price_pm=2_50_00,
+        cached_input_price_pm=1_25_00,
+        output_price_pm=10_00_00,
+        can_input_images=True,
+        is_deprecated=True,
+        shutdown_date=d("2027-01-14"),
+        context_window_tokens=128_000,
+        max_output_tokens=16_384,
+        knowledge_cutoff=d("2023-10-01"),
+    ),
+    LLMModel(
+        provider="openai",
+        model="gpt-4o-mini",
+        input_price_pm=15_00,
+        cached_input_price_pm=7_50,
+        output_price_pm=60_00,
+        can_input_images=True,
+        is_deprecated=True,
+        shutdown_date=d("2027-01-14"),
+        context_window_tokens=128_000,
+        max_output_tokens=16_384,
+        knowledge_cutoff=d("2023-10-01")
+    ),
+    # Discontinued: no longer served by the API; kept so old runs can be inspected
     LLMModel(
         provider="openai",
         model="gpt-5",
@@ -75,6 +189,8 @@ LLM_MODELS: list[LLMModel] = [
         context_window_tokens=400_000,
         max_output_tokens=128_000,
         knowledge_cutoff=d("2024-09-30"),
+        is_discontinued=True,
+        shutdown_date=d("2026-12-11"),
     ),
     LLMModel(
         provider="openai",
@@ -88,6 +204,8 @@ LLM_MODELS: list[LLMModel] = [
         context_window_tokens=400_000,
         max_output_tokens=128_000,
         knowledge_cutoff=d("2024-05-31"),
+        is_discontinued=True,
+        shutdown_date=d("2026-12-11"),
     ),
     LLMModel(
         provider="openai",
@@ -101,28 +219,8 @@ LLM_MODELS: list[LLMModel] = [
         context_window_tokens=400_000,
         max_output_tokens=128_000,
         knowledge_cutoff=d("2024-05-31"),
-    ),
-    LLMModel(
-        provider="openai",
-        model="gpt-4.1",
-        input_price_pm=2_00_00,
-        cached_input_price_pm=50_00,
-        output_price_pm=8_00_00,
-        can_input_images=True,
-        context_window_tokens=1_047_576,
-        max_output_tokens=32_768,
-        knowledge_cutoff=d("2024-06-01"),
-    ),
-    LLMModel(
-        provider="openai",
-        model="gpt-4.1-mini",
-        input_price_pm=40_00,
-        cached_input_price_pm=10_00,
-        output_price_pm=1_60_00,
-        can_input_images=True,
-        context_window_tokens=1_047_576,
-        max_output_tokens=32_768,
-        knowledge_cutoff=d("2024-06-01"),
+        is_discontinued=True,
+        shutdown_date=d("2026-12-11"),
     ),
     LLMModel(
         provider="openai",
@@ -134,6 +232,8 @@ LLM_MODELS: list[LLMModel] = [
         context_window_tokens=1_047_576,
         max_output_tokens=32_768,
         knowledge_cutoff=d("2024-06-01"),
+        is_discontinued=True,
+        shutdown_date=d("2026-10-23"),
     ),
     LLMModel(
         provider="openai",
@@ -142,32 +242,10 @@ LLM_MODELS: list[LLMModel] = [
         cached_input_price_pm=37_50_00,
         output_price_pm=1_50_00_00,
         can_input_images=True,
-        is_deprecated=True,
         context_window_tokens=128_000,
         max_output_tokens=16_384,
         knowledge_cutoff=d("2023-10-01"),
-    ),
-    LLMModel(
-        provider="openai",
-        model="gpt-4o",
-        input_price_pm=2_50_00,
-        cached_input_price_pm=1_25_00,
-        output_price_pm=10_00_00,
-        can_input_images=True,
-        context_window_tokens=128_000,
-        max_output_tokens=16_384,
-        knowledge_cutoff=d("2023-10-01"),
-    ),
-    LLMModel(
-        provider="openai",
-        model="gpt-4o-mini",
-        input_price_pm=15_00,
-        cached_input_price_pm=7_50,
-        output_price_pm=60_00,
-        can_input_images=True,
-        context_window_tokens=128_000,
-        max_output_tokens=16_384,
-        knowledge_cutoff=d("2023-10-01")
+        is_discontinued=True,
     ),
     LLMModel(
         provider="openai",
@@ -179,7 +257,9 @@ LLM_MODELS: list[LLMModel] = [
         supports_reasoning=True,
         context_window_tokens=200_000,
         max_output_tokens=100_000,
-        knowledge_cutoff=d("2023-10-01")
+        knowledge_cutoff=d("2023-10-01"),
+        is_discontinued=True,
+        shutdown_date=d("2026-10-23"),
     ),
     LLMModel(
         provider="openai",
@@ -193,7 +273,8 @@ LLM_MODELS: list[LLMModel] = [
         supports_reasoning=True,
         context_window_tokens=200_000,
         max_output_tokens=100_000,
-        knowledge_cutoff=d("2023-10-01")
+        knowledge_cutoff=d("2023-10-01"),
+        is_discontinued=True,
     ),
     LLMModel(
         provider="openai",
@@ -205,7 +286,9 @@ LLM_MODELS: list[LLMModel] = [
         supports_reasoning=True,
         context_window_tokens=200_000,
         max_output_tokens=100_000,
-        knowledge_cutoff=d("2024-06-01")
+        knowledge_cutoff=d("2024-06-01"),
+        is_discontinued=True,
+        shutdown_date=d("2026-12-11"),
     ),
     LLMModel(
         provider="openai",
@@ -217,7 +300,9 @@ LLM_MODELS: list[LLMModel] = [
         supports_reasoning=True,
         context_window_tokens=200_000,
         max_output_tokens=100_000,
-        knowledge_cutoff=d("2024-06-01")
+        knowledge_cutoff=d("2024-06-01"),
+        is_discontinued=True,
+        shutdown_date=d("2026-12-11"),
     ),
     LLMModel(
         provider="openai",
@@ -230,7 +315,9 @@ LLM_MODELS: list[LLMModel] = [
         supports_reasoning=True,
         context_window_tokens=200_000,
         max_output_tokens=100_000,
-        knowledge_cutoff=d("2024-06-01")
+        knowledge_cutoff=d("2024-06-01"),
+        is_discontinued=True,
+        shutdown_date=d("2026-10-23"),
     ),
     LLMModel(
         provider="openai",
@@ -242,7 +329,9 @@ LLM_MODELS: list[LLMModel] = [
         supports_reasoning=True,
         context_window_tokens=200_000,
         max_output_tokens=100_000,
-        knowledge_cutoff=d("2023-10-01")
+        knowledge_cutoff=d("2023-10-01"),
+        is_discontinued=True,
+        shutdown_date=d("2026-10-23"),
     ),
     LLMModel(
         provider="openai",
@@ -255,7 +344,8 @@ LLM_MODELS: list[LLMModel] = [
         supports_reasoning=True,
         context_window_tokens=128_000,
         max_output_tokens=65_536,
-        knowledge_cutoff=d("2023-10-01")
+        knowledge_cutoff=d("2023-10-01"),
+        is_discontinued=True,
     ),
     LLMModel(
         provider="google",
@@ -302,22 +392,14 @@ LLM_MODELS: list[LLMModel] = [
 ]
 
 LLMSpecifier = Literal[
-    "openai/gpt-5",
-    "openai/gpt-5-mini",
-    "openai/gpt-5-nano",
+    "openai/gpt-6-luna",
+    "openai/gpt-6.1-terra",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.3-astra",
     "openai/gpt-4.1",
     "openai/gpt-4.1-mini",
-    "openai/gpt-4.1-nano",
-    "openai/gpt-4.5-preview",
     "openai/gpt-4o",
     "openai/gpt-4o-mini",
-    "openai/o1",
-    "openai/o1-pro",
-    "openai/o3-pro",
-    "openai/o3",
-    "openai/o4-mini",
-    "openai/o3-mini",
-    "openai/o1-mini",
     "google/gemini-2.5-pro",
     "google/gemini-2.5-flash",
 ]
@@ -336,6 +418,7 @@ def get_model_index_json():
         {
           **model.__dict__,
           "knowledge_cutoff": model.knowledge_cutoff.isoformat(),
+          "shutdown_date": model.shutdown_date.isoformat() if model.shutdown_date else None,
         }
         for model in LLM_MODELS
     ]

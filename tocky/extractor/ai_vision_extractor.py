@@ -30,7 +30,7 @@ Notes:
 
 @dataclass
 class AiVisionExtractorOptions:
-    model: LLMSpecifier | str = "openai/gpt-4o-mini"
+    model: LLMSpecifier | str = "openai/gpt-6-luna"
     image_size: int = 2048
     extraction_format: Literal['json', 'markdown'] = 'json'
 

@@ -29,7 +29,7 @@ Please output only JSON of this format: { "toc_pages": [7,8], "notes": "<anythin
 
 @dataclass
 class AiVisionDetectorOptions:
-    model: LLMSpecifier | str = "openai/gpt-5-mini"
+    model: LLMSpecifier | str = "openai/gpt-6-luna"
     max_tokens: int = 200
     image_size: tuple[int, int] = (2 * 512, 3 * 512)
     page_width: int = 165

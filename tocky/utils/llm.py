@@ -25,13 +25,14 @@ def encoding_for_model(model_name: LLMSpecifier | str):
 
     match provider:
         case "openai":
-            if model_name == "gpt-5":
-                # Uses the same encoding, tiktoken is outdated https://github.com/openai/tiktoken/issues/428
-                model_name = "gpt-5-mini"
-            return tiktoken.encoding_for_model(model_name)
+            try:
+                return tiktoken.encoding_for_model(model_name)
+            except KeyError:
+                # tiktoken lags behind new model releases; o200k_base is a close estimate
+                return tiktoken.get_encoding("o200k_base")
         case "google":
-            # Google doesn't have a way to check these locally, so use gpt-5-mini as a proxy
-            return tiktoken.encoding_for_model("gpt-5-mini")
+            # Google doesn't have a way to check these locally, so use o200k_base as a proxy
+            return tiktoken.get_encoding("o200k_base")
         case _:
             raise ValueError(f"Unknown provider: {provider}")
 
@@ -203,13 +204,9 @@ def hit_llm(
     system_prompt: str | None = None,
 ):
     client, model = llm.split("/", 1)
-    _reasoning_effort = reasoning_effort
     match client:
         case "openai":
             llm_client = env.openai_client
-            if _reasoning_effort == "none":
-                # OpenAI does not support 'none' as a reasoning effort
-                _reasoning_effort = "minimal"
         case "google":
             llm_client = env.gemini_openai_client
         case _:
@@ -217,9 +214,7 @@ def hit_llm(
 
     return llm_client.chat.completions.create(
         model=model,
-        # This is failing because the official OpenAI client does not allow for 'none'
-        # as a reasoning effort, but the Gemini OpenAI client does allow it.
-        reasoning_effort=_reasoning_effort,  # type: ignore
+        reasoning_effort=reasoning_effort,  # type: ignore
         messages=[
             *(
                 [

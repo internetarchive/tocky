@@ -13,6 +13,8 @@ type LLMModel = {
     can_output_text: boolean;
     can_output_images: boolean;
     is_deprecated: boolean;
+    is_discontinued: boolean;
+    shutdown_date: string | null;
     supports_chat_completion_api: boolean;
     supports_responses_api: boolean;
     supports_streaming: boolean;

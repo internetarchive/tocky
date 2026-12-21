@@ -49,8 +49,8 @@ TockyShared.DETECTORS = {
         description: "Uses AI with vision capabilities to visually detect the TOC pages.",
         options: {
             model: {
-                value: 'openai/gpt-5-mini',
-                options: TockyShared.CONF.LLM_MODELS.filter(m => m.can_input_images).map(m => `${m.provider}/${m.model}`),
+                value: 'openai/gpt-6-luna',
+                options: TockyShared.CONF.LLM_MODELS.filter(m => m.can_input_images && !m.is_deprecated && !m.is_discontinued).map(m => `${m.provider}/${m.model}`),
             },
             max_tokens: {
                 value: 200,
@@ -84,8 +84,8 @@ TockyShared.EXTRACTORS = {
         description: "Sends the OCR from the TOC pages to AI to extract in a structured format.",
         options: {
             model: {
-                value: 'openai/gpt-5-mini',
-                options: Object.keys(TockyShared.MODELS_BY_NAME)
+                value: 'openai/gpt-6-luna',
+                options: TockyShared.CONF.LLM_MODELS.filter(m => !m.is_deprecated && !m.is_discontinued).map(m => `${m.provider}/${m.model}`)
             },
             max_sent_tokens: {
                 value: 50_000,
@@ -112,8 +112,8 @@ TockyShared.EXTRACTORS = {
         description: "Sends the raw images of the TOC pages to AI to 'read' and extract in a structured format.",
         options: {
             model: {
-                value: 'openai/gpt-5-mini',
-                options: TockyShared.CONF.LLM_MODELS.filter(m => m.can_input_images).map(m => `${m.provider}/${m.model}`),
+                value: 'openai/gpt-6-luna',
+                options: TockyShared.CONF.LLM_MODELS.filter(m => m.can_input_images && !m.is_deprecated && !m.is_discontinued).map(m => `${m.provider}/${m.model}`),
             },
             extraction_format: {
                 value: "json",

@@ -65,11 +65,10 @@ Extract the table of contents from this OCR text of "{book_title}":
 class AiExtractorOptions:
   redo_ocr: bool = True
   ocr_engine: Literal['easyocr', 'tesseract', 'azure'] = 'easyocr'
-  model: LLMSpecifier | str = "openai/gpt-4o-mini"
+  model: LLMSpecifier | str = "openai/gpt-6-luna"
   max_sent_tokens: int = 50_000
   """
-  GPT 4o mini can handle up to 128k input tokens and 16k output tokens.
-  TODO: Experiment with larger input sizes.
+  TODO: Experiment with larger input sizes; current models accept ~1M input tokens.
   """
   extraction_format: Literal['json', 'markdown'] = 'json'
 
