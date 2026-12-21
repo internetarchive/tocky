@@ -7,48 +7,54 @@ license = "MIT"
 readme = "README.md"
 requires-python = ">=3.12,<4.0"
 dependencies = [
-    "lxml (>=6.0,<7.0)",
-    "internetarchive (>=5.13,<6.0)",
-    "openai (>=3.74,<4.0)",
-    "Pillow (>=12.0,<14.0)",
-    "requests (>=2.32.4,<3.0)",
-    "httpx (>=0.28,<1.0)",
-    "Rtree (>=1.4,<2.0)",
-    "tiktoken (>=0.12,<1.0)",
-    "pycountry (>=24.6)",
-    "python-dotenv (>=1.1,<2.0)",
-    "pyyaml (>=6.0.2,<7.0)",
-    "filelock (>=3.20.3)",
-    "tenacity (>=9.1,<10.0)",
-    "psutil (>=7.0,<8.0)",
-    "diskcache (>=5.6.3,<6.0)",
-    "google-genai (>=1.33)",
+    "lxml>=6.0,<7.0",
+    "internetarchive>=5.13,<6.0",
+    "openai>=3.74,<4.0",
+    "Pillow>=12.0,<14.0",
+    "requests>=2.32.4,<3.0",
+    "httpx>=0.28,<1.0",
+    "Rtree>=1.4,<2.0",
+    "tiktoken>=0.12,<1.0",
+    "pycountry>=24.6",
+    "python-dotenv>=1.1,<2.0",
+    "pyyaml>=6.0.2,<7.0",
+    "filelock>=3.20.3",
+    "tenacity>=9.1,<10.0",
+    "psutil>=7.0,<8.0",
+    "diskcache>=5.6.3,<6.0",
+    "google-genai>=1.33",
 ]
 
 [project.optional-dependencies]
 tesseract = [
-    "numpy (>=2.0,<3.0)",
-    "opencv-contrib-python-headless (>=4.12)",
-    "pandas (>=2.2)",
-    "pytesseract (>=0.3.13,<0.4)",
+    "numpy>=2.0,<3.0",
+    "opencv-contrib-python-headless>=4.12",
+    "pandas>=2.2",
+    "pytesseract>=0.3.13,<0.4",
 ]
-easyocr = ["easyocr (>=1.7.2,<2.0)"]
+easyocr = ["easyocr>=1.7.2,<2.0"]
 app = [
-    "fastapi (>=0.120)",
-    "uvicorn (>=0.38)",
-    "jinja2 (>=3.1.6,<4.0)",
+    "fastapi>=0.120",
+    "uvicorn>=0.38",
+    "jinja2>=3.1.6,<4.0",
 ]
 
-[tool.poetry.group.dev.dependencies]
-ipykernel = ">=7.0"
-lxml-stubs = ">=0.5.1"
-pyright = ">=1.1.400"
-pytest = ">=8.4"
-pytest-cov = ">=7.0"
+[dependency-groups]
+dev = [
+    "ipykernel>=7.0",
+    "lxml-stubs>=0.5.1",
+    "pyright>=1.1.400",
+    "pytest>=8.4",
+    "pytest-cov>=7.0",
+]
 
 [build-system]
-requires = ["poetry-core>=2.0,<3.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "tocky"
+module-root = ""
 
 [tool.pytest.ini_options]
 addopts = ["--cov", "--cov-report=xml"]

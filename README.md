@@ -38,7 +38,7 @@ flowchart TD
 
 ## Development
 
-Requires Python 3.12+ (the Docker image uses 3.14) and Poetry 2.
+Requires Python 3.12+ (the Docker image uses 3.14) and [uv](https://docs.astral.sh/uv/).
 
 Running the app in docker:
 
@@ -48,23 +48,26 @@ touch ia_config.ini         # or a real `ia configure` file; anonymous works for
 docker compose up --build   # for tesseract: docker compose build --build-arg OCR_ENGINES=tesseract
 ```
 
-Activate the virtual environment:
+Setting up a local environment (creates `.venv`):
 
 ```bash
-source .venv/Scripts/activate
+uv sync --extra app   # add `--extra tesseract` / `--extra easyocr` as needed
 ```
 
 Running the app outside of docker:
 
 ```bash
-poetry run uvicorn app.app:app --reload --port 5000
+uv run uvicorn app.app:app --reload --port 5000
 ```
 
 Running tests:
 
 ```bash
-pytest tests
+uv run pytest tests
 ```
+
+Updating dependencies: edit `pyproject.toml` (or run `uv add` / `uv lock --upgrade-package <pkg>`), then
+commit the updated `uv.lock`.
 
 Useful snippet for doing DB operations:
 
@@ -96,13 +99,13 @@ with DbContext() as (conn, cur):
 
 ### Releases
 
-To create a new release, update the version in `pyproject.toml` and run:
+To create a new release, run:
 
 ```sh
-poetry version patch
-poetry build
-poetry publish
-git add pyproject.toml
+uv version --bump patch
+uv build
+uv publish
+git add pyproject.toml uv.lock
 git commit -m "vX.Y.Z"
 git tag vX.Y.Z
 git push origin master --tags

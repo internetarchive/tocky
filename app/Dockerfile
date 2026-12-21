@@ -31,17 +31,18 @@ RUN if [ -n "$APT_MIRROR" ]; then \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir poetry==2.5.3
-
-ENV POETRY_VIRTUALENVS_CREATE=false
+RUN pip install --no-cache-dir uv==0.14.0
 
 WORKDIR /tocky
 
-COPY pyproject.toml poetry.lock ./
-RUN if [ -n "$PIP_INDEX_URL" ]; then \
-        poetry source add --priority=primary private $PIP_INDEX_URL; \
-    fi \
-    && poetry install --no-root --only main --extras "app $OCR_ENGINES" --compile --no-cache
+# Install via an exported requirements file (pinned versions + hashes, no URLs) rather
+# than `uv sync`: uv.lock embeds pypi.org file URLs, which would bypass PIP_INDEX_URL.
+COPY pyproject.toml uv.lock ./
+RUN uv export --frozen --no-dev --no-emit-project --extra app \
+        $(for e in $OCR_ENGINES; do echo "--extra $e"; done) -o /tmp/requirements.txt \
+    && UV_DEFAULT_INDEX="${PIP_INDEX_URL:-https://pypi.org/simple}" \
+        uv pip install --system --no-cache --require-hashes --compile-bytecode -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
 COPY ./ /tocky
 
 ENV PYTHONPATH=/tocky
