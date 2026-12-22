@@ -1079,13 +1079,14 @@ TockyShared.IaLink = {
             </p-button>
             <p-button small text as="a" :href="\`https://archive.org/details/\${ocaid}\`" target="_blank" title="View on Archive.org">
                 <img src="https://archive.org/favicon.ico" alt="" style="width: 16px; height: 16px;">
-                <span v-tocky-middle-truncate="40">{{ocaid}}</span>
+                <span class="tocky-ia-link__id" v-tocky-middle-truncate="40">{{ocaid}}</span>
             </p-button>
-            <tocky-copy-button :text="ocaid"></tocky-copy-button>
+            <tocky-copy-button v-if="copyable" :text="ocaid"></tocky-copy-button>
         </p-button-group>
     `,
     props: {
         ocaid: String,
+        copyable: { type: Boolean, default: true },
     },
 };
 

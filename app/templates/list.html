@@ -37,20 +37,33 @@
             95% { opacity: 0; }
         }
 
-        td:nth-child(6) .tocky-copy-button {
+        /* The copy and filter buttons overlay the end of the IA ID on hover instead of taking up room */
+        .ia-id-cell {
+            position: relative;
+        }
+        .ia-id-cell__actions {
+            position: absolute;
+            top: 50%;
+            right: 0;
+            transform: translateY(-50%);
+            display: flex;
+            background: var(--p-content-background);
             opacity: 0;
             transition: opacity 0.2s;
         }
-        td:nth-child(6):hover .tocky-copy-button {
+        .ia-id-cell:hover .ia-id-cell__actions {
             opacity: 1;
         }
 
-        td:nth-child(6) .tocky-filter-button {
-            opacity: 0;
-            transition: opacity 0.2s;
+        .p-datatable-tbody > tr > td {
+            white-space: nowrap;
         }
-        td:nth-child(6):hover .tocky-filter-button {
-            opacity: 1;
+        .tocky-ia-link__id {
+            display: inline-block;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            vertical-align: middle;
         }
 
         .p-multiselect-list-container {
@@ -115,10 +128,15 @@
                     >Batch #{{ data.batch_id }}</p-button>
                 </template>
             </p-column>
-            <p-column field="assignee" header="Assignee"></p-column>
+            <p-column field="assignee" header="Assignee">
+                <template #body="{ data }">{{ data.assignee?.replace(/^\/people\//, '') }}</template>
+            </p-column>
             <p-column field="created" header="Created">
                 <template #body="{ data }">
-                    <time :datetime="data.created">{{ new Date(data.created + 'Z').toLocaleString(undefined, { hour12: false }) }}</time>
+                    <time
+                        :datetime="data.created"
+                        :title="new Date(data.created + 'Z').toLocaleString(undefined, { hour12: false })"
+                    >{{ formatRelativeTime(data.created) }}</time>
                 </template>
             </p-column>
             <p-column field="state" header="State" :show-filter-match-modes="false">
@@ -145,14 +163,18 @@
             </p-column>
             <p-column field="record.ocaid" header="IA ID">
                 <template #body="{ data }">
-                    <tocky-ia-link :ocaid="data.record.ocaid"></tocky-ia-link>
-                    <p-button
-                        class="tocky-filter-button"
-                        icon="pi pi-filter"
-                        v-tooltip.top="'Filter by this IA ID'"
-                        text
-                        @click="handleFilter({filters: Object.assign({}, filters, { 'record.ocaid': {value: [data.record.ocaid]} })})"
-                    ></p-button>
+                    <div class="ia-id-cell">
+                        <tocky-ia-link :ocaid="data.record.ocaid" :copyable="false"></tocky-ia-link>
+                        <div class="ia-id-cell__actions">
+                            <tocky-copy-button :text="data.record.ocaid"></tocky-copy-button>
+                            <p-button
+                                icon="pi pi-filter"
+                                v-tooltip.top="'Filter by this IA ID'"
+                                text
+                                @click="handleFilter({filters: Object.assign({}, filters, { 'record.ocaid': {value: [data.record.ocaid]} })})"
+                            ></p-button>
+                        </div>
+                    </div>
                 </template>
             </p-column>
             <p-column field="record.job_type" header="Type" :show-filter-match-modes="false">
@@ -286,12 +308,14 @@
 
         const hashParams = new URLSearchParams(window.location.hash.slice(1));
         const DEFAULT_LIMIT = 20;
+        const relativeTimeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
         const DEFAULT_OFFSET = 0;
         window.app = Vue.createApp({
             data() {
                 const limit = hashParams.get('limit') ? parseFloat(hashParams.get('limit')) : DEFAULT_LIMIT;
                 return {
                     max_id: 1000,
+                    now: Date.now(),
 
                     records: [],
                     selectedJobs: [],
@@ -366,6 +390,17 @@
                 };
             },
             methods: {
+                /**
+                 * @param {string} created UTC timestamp from the DB, e.g. "2026-12-21 11:26:26"
+                 * @returns {string} e.g. "3 minutes ago"
+                 */
+                formatRelativeTime(created) {
+                    const seconds = (new Date(created + 'Z') - this.now) / 1000;
+                    const unitSizes = { year: 31536000, month: 2592000, week: 604800, day: 86400, hour: 3600, minute: 60, second: 1 };
+                    const unit = Object.keys(unitSizes).find(unit => Math.abs(seconds) >= unitSizes[unit]) || 'second';
+                    const size = unitSizes[unit];
+                    return relativeTimeFormat.format(Math.round(seconds / size), unit);
+                },
                 async reExtractToc(job) {
                     if (!TockyShared.getApiKey(true)) {
                         return;
@@ -522,6 +557,7 @@
                 },
             },
             async mounted() {
+                setInterval(() => { this.now = Date.now(); }, 30_000);
                 await this.fetchData();
                 // This is a hack to get the max id for the paginator without having
                 // to do a separate request
