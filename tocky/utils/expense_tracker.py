@@ -143,6 +143,21 @@ class DatabaseExpenseTracker(InMemoryExpenseTracker):
             return [DbExpenseEntry.from_db_row(row) for row in cur.fetchall()]
 
     @staticmethod
+    def get_total_costs_by_toc_queue_ids(toc_queue_ids: list[int]) -> dict[int, int]:
+        """Total cost in micropennies of each toc_queue item that has any expenses."""
+        if not toc_queue_ids:
+            return {}
+        placeholders = ','.join('?' for _ in toc_queue_ids)
+        with DbContext() as (_, cur):
+            cur.execute(f"""
+                SELECT toc_queue_id, SUM(cost)
+                FROM expenses
+                WHERE toc_queue_id IN ({placeholders})
+                GROUP BY toc_queue_id
+            """, toc_queue_ids)
+            return dict(cur.fetchall())
+
+    @staticmethod
     def get_expense_by_id(expense_id: int) -> DbExpenseEntry | None:
         """Get a single expense by its ID."""
         with DbContext() as (conn, cur):

@@ -41,6 +41,14 @@
         .ia-id-cell {
             position: relative;
         }
+        .job-cell__meta {
+            font-size: 0.85em;
+            color: var(--p-text-muted-color);
+            padding-left: 0.5rem;
+        }
+        .job-cell__meta a {
+            color: var(--p-primary-color);
+        }
         .ia-id-cell__actions {
             position: absolute;
             top: 50%;
@@ -57,6 +65,10 @@
 
         .p-datatable-tbody > tr > td {
             white-space: nowrap;
+            padding-block: 0.125rem;
+        }
+        .p-datatable-tbody .p-button {
+            padding-block: 0.25rem;
         }
         .tocky-ia-link__id {
             display: inline-block;
@@ -103,6 +115,7 @@
         <tocky-header></tocky-header>
         <p-data-table
             size="small"
+            show-gridlines
             scrollable 
             data-key="id"
             :loading="loading"
@@ -116,29 +129,6 @@
             @filter="handleFilter"
         >
             <p-column selection-mode="multiple" header-style="width: 3rem"></p-column>
-            <p-column field="id" header="ID">
-                <template #body="{ data }">
-                    #{{ data.id }}
-                    <p-button
-                        v-if="data.batch_id"
-                        outlined
-                        size="small"
-                        rounded
-                        @click="handleFilter({filters: Object.assign({}, filters, { batch_id: {value: [data.batch_id]} })})"
-                    >Batch #{{ data.batch_id }}</p-button>
-                </template>
-            </p-column>
-            <p-column field="assignee" header="Assignee">
-                <template #body="{ data }">{{ data.assignee?.replace(/^\/people\//, '') }}</template>
-            </p-column>
-            <p-column field="created" header="Created">
-                <template #body="{ data }">
-                    <time
-                        :datetime="data.created"
-                        :title="new Date(data.created + 'Z').toLocaleString(undefined, { hour12: false })"
-                    >{{ formatRelativeTime(data.created) }}</time>
-                </template>
-            </p-column>
             <p-column field="state" header="State" :show-filter-match-modes="false">
                 <template #body="{ data }">
                     <tocky-state-tag
@@ -161,22 +151,6 @@
                     </p-multi-select>
                 </template>
             </p-column>
-            <p-column field="record.ocaid" header="IA ID">
-                <template #body="{ data }">
-                    <div class="ia-id-cell">
-                        <tocky-ia-link :ocaid="data.record.ocaid" :copyable="false"></tocky-ia-link>
-                        <div class="ia-id-cell__actions">
-                            <tocky-copy-button :text="data.record.ocaid"></tocky-copy-button>
-                            <p-button
-                                icon="pi pi-filter"
-                                v-tooltip.top="'Filter by this IA ID'"
-                                text
-                                @click="handleFilter({filters: Object.assign({}, filters, { 'record.ocaid': {value: [data.record.ocaid]} })})"
-                            ></p-button>
-                        </div>
-                    </div>
-                </template>
-            </p-column>
             <p-column field="record.job_type" header="Type" :show-filter-match-modes="false">
                 <template #filter="{ filterModel, filterCallback }">
                     <p-multi-select
@@ -193,6 +167,45 @@
                 <template #body="{ data }">
                     {{ JOB_TYPES[data.record.job_type || 'toc']?.name ?? data.record.job_type }}
                 </template>
+            </p-column>
+            <p-column field="record.ocaid" header="Job">
+                <template #body="{ data }">
+                    <div class="job-cell__meta">
+                        #{{ data.id }}
+                        <template v-if="data.batch_id">
+                            (<a
+                                href="#"
+                                title="Filter by this batch"
+                                @click.prevent="handleFilter({filters: Object.assign({}, filters, { batch_id: {value: [data.batch_id]} })})"
+                            >Batch #{{ data.batch_id }}</a>)
+                        </template>
+                        ·
+                        <time
+                            :datetime="data.created"
+                            :title="new Date(data.created + 'Z').toLocaleString(undefined, { hour12: false })"
+                        >{{ formatRelativeTime(data.created) }}</time>
+                    </div>
+                    <div class="ia-id-cell">
+                        <tocky-ia-link :ocaid="data.record.ocaid" :copyable="false"></tocky-ia-link>
+                        <div class="ia-id-cell__actions">
+                            <tocky-copy-button :text="data.record.ocaid"></tocky-copy-button>
+                            <p-button
+                                icon="pi pi-filter"
+                                v-tooltip.top="'Filter by this IA ID'"
+                                text
+                                @click="handleFilter({filters: Object.assign({}, filters, { 'record.ocaid': {value: [data.record.ocaid]} })})"
+                            ></p-button>
+                        </div>
+                    </div>
+                </template>
+            </p-column>
+            <p-column field="total_cost" header="Cost">
+                <template #body="{ data }">
+                    <template v-if="data.total_cost != null">${{ (data.total_cost / 1_000_000 / 100 / 100).toFixed(4) }}</template>
+                </template>
+            </p-column>
+            <p-column header="Time">
+                <template #body="{ data }">{{ formatRunTime(data.record) }}</template>
             </p-column>
             <p-column field="record.status" header="Status" :show-filter-match-modes="false">
                 <template #filter="{ filterModel, filterCallback }">
@@ -225,22 +238,25 @@
                     </span>
                 </template>
             </p-column>
+            <p-column field="assignee" header="Assignee">
+                <template #body="{ data }">{{ data.assignee?.replace(/^\/people\//, '') }}</template>
+            </p-column>
             <p-column header="Actions">
                 <template #body="{ data }">
-                    <p-button text size="small" @click="showFullRecord(data)">View JSON</p-button>
+                    <p-button text as="a" size="small" :href="`[[ TOCKY_APPLICATION_ROOT ]]/review/${data.id}`">Review</p-button>
                     <p-button
                         text
                         size="small"
-                        label="Re-extract"
-                        @click="reExtractToc(data)"
-                        :loading="reExtracting[data.id]"
-                        :icon="reExtracting[data.id] ? 'pi pi-spin pi-spinner' : ''"
-                        :disabled="isRunning(data) || reExtracting[data.id]"
+                        :icon="reExtracting[data.id] ? 'pi pi-spin pi-spinner' : 'pi pi-ellipsis-v'"
+                        aria-haspopup="true"
+                        aria-controls="job_actions_menu"
+                        title="More actions"
+                        @click="ev => openJobActionsMenu(ev, data)"
                     ></p-button>
-                    <p-button text as="a" size="small" :href="`[[ TOCKY_APPLICATION_ROOT ]]/review/${data.id}`">Review</p-button>
                 </template>
             </p-column>
         </p-data-table>
+        <p-menu ref="job_actions_menu" id="job_actions_menu" :model="jobActionsMenuItems" :popup="true"></p-menu>
 
         <div class="tocky-sticky-footers">
             <p-toolbar class="tocky-footer-toolbar" v-if="selectedJobs.length" style="padding: 0 6px;">
@@ -316,6 +332,8 @@
                 return {
                     max_id: 1000,
                     now: Date.now(),
+                    /** The job whose actions menu is open */
+                    actionsMenuJob: null,
 
                     records: [],
                     selectedJobs: [],
@@ -389,7 +407,26 @@
 
                 };
             },
+            computed: {
+                jobActionsMenuItems() {
+                    const job = this.actionsMenuJob;
+                    if (!job) return [];
+                    return [
+                        { label: 'View JSON', icon: 'pi pi-code', command: () => this.showFullRecord(job) },
+                        {
+                            label: 'Re-extract',
+                            icon: 'pi pi-refresh',
+                            disabled: this.isRunning(job) || this.reExtracting[job.id],
+                            command: () => this.reExtractToc(job),
+                        },
+                    ];
+                },
+            },
             methods: {
+                openJobActionsMenu(event, job) {
+                    this.actionsMenuJob = job;
+                    this.$refs.job_actions_menu.toggle(event);
+                },
                 /**
                  * @param {string} created UTC timestamp from the DB, e.g. "2026-12-21 11:26:26"
                  * @returns {string} e.g. "3 minutes ago"
@@ -400,6 +437,18 @@
                     const unit = Object.keys(unitSizes).find(unit => Math.abs(seconds) >= unitSizes[unit]) || 'second';
                     const size = unitSizes[unit];
                     return relativeTimeFormat.format(Math.round(seconds / size), unit);
+                },
+                /**
+                 * @param {object} record A job's record
+                 * @returns {string} Total run time of the job's phases, e.g. "46s"; empty if none ran
+                 */
+                formatRunTime(record) {
+                    const times = Object.values(record)
+                        .map(phase => phase?.results?.time)
+                        .filter(time => typeof time === 'number');
+                    if (!times.length) return '';
+                    const seconds = Math.round(times.reduce((a, b) => a + b, 0));
+                    return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
                 },
                 async reExtractToc(job) {
                     if (!TockyShared.getApiKey(true)) {

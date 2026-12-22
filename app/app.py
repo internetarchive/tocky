@@ -191,6 +191,11 @@ def api_list(
         request=request,
     )
 
+    if not isinstance(results, Response):
+        total_costs = DatabaseExpenseTracker.get_total_costs_by_toc_queue_ids([row['id'] for row in results])
+        for row in results:
+            row['total_cost'] = total_costs.get(row['id'])
+
     if expenses:
         job_ids = [row['id'] for row in results] if not isinstance(results, Response) else []
         if job_ids:
