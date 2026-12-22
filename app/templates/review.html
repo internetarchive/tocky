@@ -36,12 +36,6 @@
             height: 100%;
         }
 
-        .page-ocr {
-            border: 1px solid currentColor;
-            font-size: 10px;
-            line-height: 1em;
-        }
-
         iframe {
             width: 100%;
             border: 0;
@@ -225,11 +219,7 @@
                     </p-tab-list>
                     <p-tab-panels>
                         <p-tab-panel value="ocr">
-                            <pre
-                                class="page-ocr"
-                                v-for="page in current_toc.record.toc_flat_ocr"
-                                :style="{ width: `${getCanvasWidth(page)}ch` }"
-                            >{{page}}</pre>
+                            <tocky-ocr-text :pages="current_toc.record.toc_flat_ocr"></tocky-ocr-text>
                         </p-tab-panel>
                         
                         <p-tab-panel
@@ -847,9 +837,6 @@
                 },
                 getBigImageUrl(leafNumber, index) {
                     return `[[ TOCKY_APPLICATION_ROOT ]]/ia_toc_img?id=${this.current_toc.id}&index=${index}`;
-                },
-                getCanvasWidth(page) {
-                    return Math.max(...page.split("\n").map((l) => l.length));
                 },
                 handleMonacoMount(editor) {
                     this.monacoEditor = editor;

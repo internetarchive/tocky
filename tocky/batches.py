@@ -9,6 +9,7 @@ import requests
 
 from app.db.utils import DbContext
 from tocky.env import get_env
+from tocky.jobs import JobType, get_job_type
 from tocky.utils.ia import ia_advanced_search_at_index
 
 env = get_env()
@@ -32,9 +33,11 @@ class Batch:
     query: str
     sort: str
     toc_filter: str
-    detector: dict
+    detector: dict | None
+    """Only TOC jobs have a detector"""
     extractor: dict
     skip_processed_books: bool
+    job_type: JobType
 
     @property
     def full_query(self) -> str:
@@ -51,9 +54,10 @@ class Batch:
             query=input_dict['batch']['query'],
             sort=input_dict['batch'].get('sort', '-week'),
             toc_filter=input_dict['batch']['toc_filter'],
-            detector=input_dict['detector'],
+            detector=input_dict.get('detector'),
             extractor=input_dict['extractor'],
-            skip_processed_books=input_dict['batch']['skip_processed_books']
+            skip_processed_books=input_dict['batch']['skip_processed_books'],
+            job_type=get_job_type(input_dict),
         )
     
     def to_sql(self) -> tuple[str, tuple]:
@@ -110,8 +114,9 @@ class DbBatch(Batch):
             sort=batch.get('sort', '-week'),
             query=batch['query'],
             toc_filter=batch['toc_filter'],
-            detector=batch['detector'],
+            detector=batch.get('detector'),
             extractor=batch['extractor'],
+            job_type=get_job_type(batch),
             skipped=batch.get('skipped', 0),
             # This field was added later, so if unspecified assume false
             skip_processed_books=batch.get('skip_processed_books', False),
@@ -162,7 +167,8 @@ class DbBatch(Batch):
                 cur.execute("""
                     SELECT COUNT(*) FROM toc_queue
                     WHERE record->>'$.ocaid' = ? AND state != 'Errored'
-                """, (ia_record['identifier'],))
+                        AND coalesce(record->>'$.job_type', 'toc') = ?
+                """, (ia_record['identifier'], self.job_type))
                 skip = cur.fetchone()[0] > 0
 
 
@@ -192,6 +198,7 @@ class DbBatch(Batch):
                         json={
                             'creator': self.creator,
                             'batch_id': self.id,
+                            'job_type': self.job_type,
                             'input_book': {
                                 'ia_id': ia_record['identifier'],
                             },

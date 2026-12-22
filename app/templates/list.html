@@ -155,6 +155,23 @@
                     ></p-button>
                 </template>
             </p-column>
+            <p-column field="record.job_type" header="Type" :show-filter-match-modes="false">
+                <template #filter="{ filterModel, filterCallback }">
+                    <p-multi-select
+                        v-model="filterModel.value"
+                        @change="filterCallback()"
+                        :options="jobTypeOptions"
+                        option-label="name"
+                        option-value="value"
+                        placeholder="Filter"
+                        style="min-width: 12rem"
+                        :showClear="true"
+                    ></p-multi-select>
+                </template>
+                <template #body="{ data }">
+                    {{ JOB_TYPES[data.record.job_type || 'toc']?.name ?? data.record.job_type }}
+                </template>
+            </p-column>
             <p-column field="record.status" header="Status" :show-filter-match-modes="false">
                 <template #filter="{ filterModel, filterCallback }">
                     <p-multi-select
@@ -311,7 +328,13 @@
                         'batch_id': {
                             value: (hashParams.get('batch_id') || '').split('|'),
                         },
+                        'record.job_type': {
+                            value: (hashParams.get('record.job_type') || '').split('|'),
+                        },
                     },
+
+                    JOB_TYPES: TockyShared.JOB_TYPES,
+                    jobTypeOptions: Object.values(TockyShared.JOB_TYPES),
 
                     // Keep in sync with bulk_processor.py
                     extractionStatusOptions: [
@@ -326,6 +349,8 @@
                         "TOC Validation: Too Few Lines With Numbers",
                         "TOC Validation: Starts Too High",
                         "TOC Validation: End Too Low",
+                        "Description Extracted",
+                        "No Description Found",
                     ],
 
                     humanValidationOptions: [
@@ -351,7 +376,8 @@
                         input_book: {
                             ia_id: job.record.ocaid,
                         },
-                        detector: {
+                        job_type: job.record.job_type || 'toc',
+                        detector: job.record.detector && {
                             type: job.record.detector.type,
                             options: job.record.detector.options,
                         },
@@ -372,7 +398,7 @@
                     return await response.json();
                 },
                 isRunning(record) {
-                    return record.state === 'Detecting' || record.state === 'Extracting' || record.state === 'To Detect';
+                    return ['To Detect', 'Detecting', 'To Extract', 'Extracting'].includes(record.state);
                 },
                 async fetchData() {
                     this.loading = true;

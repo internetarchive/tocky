@@ -9,12 +9,13 @@ from fastapi import APIRouter
 from typing import Optional, cast
 import json
 from pathlib import Path
-from app.db.utils import DbContext, clear_dead_jobs, db_where_clause_from_params, init_db, db_select_from_params
+from app.db.utils import FIELD_EXPRESSIONS, DbContext, clear_dead_jobs, db_where_clause_from_params, init_db, db_select_from_params
 from app.worker import process_batches
 from tocky.phases import EXTRACTORS_BY_NAME
 from tocky.batches import Batch
 from tocky.bulk_processor import TockyOptionsError, build_phase_from_options, process_from_options
 from tocky.env import get_env
+from tocky.jobs import get_job_type
 from tocky.extractor.ai_extractor import AiExtractor
 from tocky.ocr import get_supported_engines
 from tocky.ocr.printer import print_ocr
@@ -101,14 +102,15 @@ jinja_env.globals['url_for'] = url_for
 app.mount(env.TOCKY_APPLICATION_ROOT + "/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 @tocky_router.get('/pop')
-def pop(assignee: Optional[str] = Query(None), last_id: int = Query(0), _=Depends(requires_key)):
+def pop(assignee: Optional[str] = Query(None), last_id: int = Query(0), job_type: str = Query('toc'), _=Depends(requires_key)):
     with DbContext() as (conn, cur):
-        result = cur.execute("""
+        result = cur.execute(f"""
             SELECT * FROM toc_queue
             WHERE state = 'To Review' AND id > ?
+                AND {FIELD_EXPRESSIONS['record.job_type']} = ?
             ORDER BY created ASC
             LIMIT 1
-        """, (last_id,))
+        """, (last_id, job_type))
         row = result.fetchone()
         if row:
             cur.execute("""
@@ -168,7 +170,7 @@ def batches(request: Request):
 def list_view(request: Request):
     return templates.TemplateResponse(request, 'list.html')
 
-ALLOWED_FILTERS = ('id', 'state', 'batch_id', 'assignee', 'record.status', 'record.human_validation', 'record.ocaid')
+ALLOWED_FILTERS = ('id', 'state', 'batch_id', 'assignee', 'record.status', 'record.human_validation', 'record.ocaid', 'record.job_type')
 
 @tocky_router.get('/api/list')
 def api_list(
@@ -213,6 +215,8 @@ def api_list(
 
     if flat_ocr and not isinstance(results, Response):
         for row in results:
+            if row['record'].get('raw_ocr') is not None:
+                row['record']['flat_ocr'] = [print_ocr(ocr) if ocr else '' for ocr in row['record']['raw_ocr']]
             if not row['record'].get('toc_raw_ocr'):
                 continue
             if row['record']['toc_raw_ocr'][0].startswith('<OBJECT'):
@@ -341,8 +345,16 @@ def stats(
 def review(request: Request):
     return templates.TemplateResponse(request, 'review.html')
 
+@tocky_router.get('/review/description', response_class=HTMLResponse)
+def review_description(request: Request):
+    return templates.TemplateResponse(request, 'review_description.html')
+
 @tocky_router.get('/review/{id}', response_class=HTMLResponse)
 def review_single(id: int, request: Request):
+    with DbContext() as (conn, cur):
+        row = cur.execute("SELECT record FROM toc_queue WHERE id = ?", (id,)).fetchone()
+    if row and get_job_type(json.loads(row['record'])) == 'description':
+        return templates.TemplateResponse(request, 'review_description.html', {"id": id})
     return templates.TemplateResponse(request, 'review.html', {"id": id})
 
 @tocky_router.get('/submit', response_class=HTMLResponse)
@@ -389,6 +401,20 @@ def ia_toc_img(id: int = Query(...), index: int = Query(...), _=Depends(requires
         def stream():
             yield from generate_stream(get_page_image(ia_id, leaf_num, ext='jpg', reduce=2, quality=70, stream=True))
         return StreamingResponse(stream(), media_type='image/jpeg')
+
+@tocky_router.get('/job_img')
+def job_img(id: int = Query(...), leaf: int = Query(...), _=Depends(requires_key)):
+    """An image of one of the pages a (non-TOC) job read"""
+    with DbContext() as (conn, cur):
+        row = cur.execute("SELECT record FROM toc_queue WHERE id = ?", (id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail='Job not found')
+    record = json.loads(row['record'])
+    if leaf not in (record.get('pages') or []):
+        raise HTTPException(status_code=400, detail='Leaf is not one of the pages this job read')
+    def stream():
+        yield from generate_stream(get_page_image(record['ocaid'], leaf, ext='jpg', reduce=2, quality=70, stream=True))
+    return StreamingResponse(stream(), media_type='image/jpeg')
 
 @tocky_router.post('/submit')
 def submit_post(background_tasks: BackgroundTasks, background: bool = Query(False), submit_options: dict = Body(...), _=Depends(requires_key)):

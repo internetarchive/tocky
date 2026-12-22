@@ -126,6 +126,44 @@ TockyShared.EXTRACTORS = {
     },
 };
 
+TockyShared.JOB_TYPES = {
+    toc: {
+        name: "Table of Contents",
+        value: "toc",
+        description: "Find the table of contents pages and extract the TOC.",
+    },
+    description: {
+        name: "Description",
+        value: "description",
+        description: "Extract the publisher's description (and any printed reviews) from the pages near the covers.",
+    },
+};
+
+TockyShared.DESCRIPTION_EXTRACTOR = {
+    name: "Description Extractor",
+    value: "description_extractor",
+    description: "Sends the OCR of the first and last pages of the book to AI to find the description.",
+    options: {
+        model: {
+            value: 'openai/gpt-6-luna',
+            options: TockyShared.CONF.LLM_MODELS.filter(m => !m.is_deprecated && !m.is_discontinued).map(m => `${m.provider}/${m.model}`)
+        },
+        first_pages: {
+            value: 10,
+        },
+        last_pages: {
+            value: 4,
+        },
+        redo_ocr: {
+            value: false,
+        },
+        ocr_engine: {
+            value: "azure",
+            options: TockyShared.CONF.OCR_ENGINES,
+        },
+    },
+};
+
 TockyShared.DEFAULT_DETECTOR = TockyShared.DETECTORS.ai_vision_detector;
 TockyShared.DEFAULT_EXTRACTOR = TockyShared.EXTRACTORS.ai_extractor;
 
@@ -140,13 +178,35 @@ TockyShared.apiSubmit = async function (base_url, data) {
         return;
     }
 
-    const detector = TockyShared.DETECTORS[data.detector?.type || TockyShared.DEFAULT_DETECTOR.value];
-    if (!detector) {
-        throw new Error(`Invalid detector type: ${data.detector.type}`);
-    }
-    const extractor = TockyShared.EXTRACTORS[data.extractor?.type || TockyShared.DEFAULT_EXTRACTOR.value];
-    if (!extractor) {
-        throw new Error(`Invalid extractor type: ${data.extractor.type}`);
+    /**
+     * The phase's options, with any given in `phaseData` taking precedence over the defaults
+     * @param {{options: Record<string, {value: any}>}} phase
+     * @param {{options?: Record<string, any>} | undefined} phaseData
+     */
+    const buildOptions = (phase, phaseData) => Object.fromEntries(
+        Object.entries(phase.options)
+            .map(([key, value]) => [key, (phaseData?.options && key in phaseData.options) ? phaseData.options[key] : value.value])
+    );
+
+    let phases;
+    if (data.job_type === 'description') {
+        const extractor = TockyShared.DESCRIPTION_EXTRACTOR;
+        phases = {
+            extractor: { type: extractor.value, options: buildOptions(extractor, data.extractor) },
+        };
+    } else {
+        const detector = TockyShared.DETECTORS[data.detector?.type || TockyShared.DEFAULT_DETECTOR.value];
+        if (!detector) {
+            throw new Error(`Invalid detector type: ${data.detector.type}`);
+        }
+        const extractor = TockyShared.EXTRACTORS[data.extractor?.type || TockyShared.DEFAULT_EXTRACTOR.value];
+        if (!extractor) {
+            throw new Error(`Invalid extractor type: ${data.extractor.type}`);
+        }
+        phases = {
+            detector: { type: detector.value, options: buildOptions(detector, data.detector) },
+            extractor: { type: extractor.value, options: buildOptions(extractor, data.extractor) },
+        };
     }
 
     const res = await fetch(`${base_url}/submit?background=true`, {
@@ -155,26 +215,10 @@ TockyShared.apiSubmit = async function (base_url, data) {
             "Content-Type": "application/json",
             'X-API-Key': TockyShared.getApiKey(),
         },
-        body: JSON.stringify({
-            ...data,
-            detector: {
-                type: detector.value,
-                options: Object.fromEntries(
-                    Object.entries(detector.options)
-                        .map(([key, value]) => [key, (data.detector?.options && key in data.detector.options) ? data.detector.options[key] : value.value])
-                )
-            },
-            extractor: {
-                type: extractor.value,
-                options: Object.fromEntries(
-                    Object.entries(extractor.options)
-                        .map(([key, value]) => [key, (data.extractor?.options && key in data.extractor.options) ? data.extractor.options[key] : value.value])
-                )
-            },
-        })
+        body: JSON.stringify({ ...data, ...phases }),
     });
     if (!res.ok) {
-        throw new Error("Failed to extract TOC");
+        throw new Error(`Failed to submit job: ${res.status} ${res.statusText}`);
     }
     return await res.json();
 };
@@ -642,15 +686,17 @@ export class OcrWord {
 export class OcrPage {
     /**
      * @param {string} ocrXml - The OCR XML string to parse.
+     * @param {number} [leafNumber] - The page's leaf number. Needed when the XML has no `usemap`
+     *   attribute to read it from, as in re-OCR'd pages.
      */
-    constructor(ocrXml) {
+    constructor(ocrXml, leafNumber) {
         // parse the OBJECT as xml
         const parser = new DOMParser();
         const xmlDoc = parser.parseFromString(ocrXml, "application/xml");
         this.xmlObject = xmlDoc.querySelector('OBJECT');
         // eg `<OBJECT data="file://localhost/var/tmp/autoclean/derive/goodytwoshoes00newyiala/goodytwoshoes00newyiala.djvu" type="image/x.djvu" usemap="goodytwoshoes00newyiala_0001.djvu" width="2454" height="3192">`
         // Leaf number is in usemap, eg `usemap="goodytwoshoes00newyiala_0001.djvu"`
-        this.leafNumber = parseInt(this.xmlObject.getAttribute('usemap').match(/_(\d+)\./)[1], 10);
+        this.leafNumber = leafNumber ?? parseInt(this.xmlObject.getAttribute('usemap').match(/_(\d+)\./)[1], 10);
         this.width = parseFloat(this.xmlObject.getAttribute('width'));
         this.height = parseFloat(this.xmlObject.getAttribute('height'));
         this.words = Array.from(this.xmlObject.querySelectorAll('WORD'))
@@ -738,7 +784,15 @@ TockyShared.PageSelector = {
         stitch: {
             type: Object,
             default: null,
-        }
+        },
+        /**
+         * In readonly mode without context, mark only these leaves as selected (rather than all of them)
+         * @type {number[]}
+         */
+        highlightedLeafs: {
+            type: Array,
+            default: null,
+        },
     },
     emits: ['update:modelValue'],
     methods: {
@@ -761,7 +815,7 @@ TockyShared.PageSelector = {
                 for (const number of this.modelValue) {
                     yield {
                         number,
-                        selected: true,
+                        selected: this.highlightedLeafs ? this.highlightedLeafs.includes(number) : true,
                     };
                 }
                 return;
@@ -902,6 +956,49 @@ TockyShared.PageSelector = {
             }
         `);
     }
+};
+
+/**
+ * The printed (plain text) OCR of some pages, each sized to fit its text
+ * @type {import('https://esm.sh/vue@3.5.48').Component}
+ */
+TockyShared.OcrText = {
+    template: `
+        <div class="tocky-ocr-text">
+            <template v-for="(page, index) in pages" :key="index">
+                <div v-if="labels?.[index]" class="tocky-ocr-text__label">{{ labels[index] }}</div>
+                <pre class="tocky-ocr-text__page" :style="{ width: \`\${getCanvasWidth(page)}ch\` }">{{ page }}</pre>
+            </template>
+        </div>
+    `,
+    props: {
+        /** @type {string[]} */
+        pages: Array,
+        /** Optional heading for each page */
+        labels: {
+            type: Array,
+            default: null,
+        },
+    },
+    methods: {
+        /** @param {string} page */
+        getCanvasWidth(page) {
+            return Math.max(...page.split("\n").map((l) => l.length));
+        },
+    },
+    mounted() {
+        registerStyleTag('tocky-ocr-text', `
+            .tocky-ocr-text__page {
+                border: 1px solid currentColor;
+                font-size: 10px;
+                line-height: 1em;
+            }
+            .tocky-ocr-text__label {
+                font-weight: bold;
+                margin-top: 1em;
+            }
+        `);
+    },
 };
 
 /** @type {import('https://esm.sh/vue@3.5.48').Component} */
@@ -1143,6 +1240,7 @@ TockyShared.registerComponents = function (app) {
     app.component('tocky-md', TockyShared.Md);
     app.component('tocky-ia-link', TockyShared.IaLink);
     app.component('tocky-page-selector', TockyShared.PageSelector);
+    app.component('tocky-ocr-text', TockyShared.OcrText);
     app.component('tocky-expenses-table', TockyShared.ExpensesTable);
 
     // Register global directives

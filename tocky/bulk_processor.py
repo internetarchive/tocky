@@ -19,6 +19,9 @@ from tocky.utils.ia import bulk_ia_to_ol, get_ia_metadata
 from tocky.utils import ResultStat, get_git_sha, get_tocky_version, run_with_result_stats
 from tocky.utils.phase import AbstractPhase
 from tocky.validator import validate_extracted_toc
+from tocky.jobs import get_job_type
+from tocky.jobs.description import DescriptionExtractor, process_description_job
+from tocky.jobs.queue import push_to_toc_queue, update_toc_queue
 from typing import TypeVar
 from tocky.extractor import AbstractExtractor
 
@@ -79,6 +82,7 @@ class ItemProcessingState:
 
   def to_response_dict(self):
     result = {
+        'job_type': 'toc',
         'tocky_version': get_tocky_version(),
         'batch_id': self.batch_id,
         'success': all(
@@ -237,6 +241,20 @@ def process_from_options(options: dict, push=False):
     ia_id = options['input_book']['ia_id']
     batch_id = options.get('batch_id', None)
 
+    job_type = get_job_type(options)
+    if job_type == 'description':
+        description_extractor = build_phase_from_options(
+            {DescriptionExtractor.name: DescriptionExtractor},
+            options.get('extractor', {}).get('type', DescriptionExtractor.name),
+            options.get('extractor', {}).get('options', {}),
+        )
+        description_extractor.debug = False
+        return process_description_job(
+            ia_id, description_extractor, push=push, batch_id=batch_id, process_id_str=get_process_id_str(),
+        )
+    if job_type != 'toc':
+        raise TockyOptionsError(f'Unrecognized job type: {job_type}')
+
     # Set up detector
     detector = build_phase_from_options(DETECTERS_BY_NAME, options['detector']['type'], options['detector']['options'])
     extractor = build_phase_from_options(EXTRACTORS_BY_NAME, options['extractor']['type'], options['extractor']['options'])
@@ -247,27 +265,6 @@ def process_from_options(options: dict, push=False):
     detector.debug = extractor.debug = False
     return process_ia_book(ia_id, detector, extractor, push=push, batch_id=batch_id)
 
-
-def push_to_toc_queue(record: dict) -> int:
-  resp = requests.put(
-      f'{get_env().TOCKY_INTERNAL_URL}/push',
-      headers={
-          'X-API-KEY': get_env().TOCKY_SERVER_KEY,
-          'Content-Type': 'application/json',
-      },
-      data=json.dumps(record)
-  ).json()
-  return resp['id']
-
-def update_toc_queue(row_id: int, record: dict):
-  return requests.post(
-      f'{get_env().TOCKY_INTERNAL_URL}/update/{row_id}',
-      headers={
-          'X-API-KEY': get_env().TOCKY_SERVER_KEY,
-          'Content-Type': 'application/json',
-      },
-      data=json.dumps(record)
-  ).json()
 
 class IaSearchParams(TypedDict):
   q: str

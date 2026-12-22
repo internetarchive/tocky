@@ -47,6 +47,13 @@ def init_db():
             cur.executescript(schema_sql)
 
 
+FIELD_EXPRESSIONS = {
+    # Jobs created before job types existed are TOC jobs
+    'record.job_type': "coalesce(record ->> '$.job_type', 'toc')",
+}
+"""Filter fields that need an SQL expression rather than a plain column/JSON lookup"""
+
+
 def db_where_clause_from_params(
     request: Request,
     filter_fields: Sequence[str],
@@ -62,7 +69,10 @@ def db_where_clause_from_params(
             field_parts = list_field.split('.')
             sub_fields = field_parts[1:]
             db_field = field_parts[0]
-            if sub_fields:
+            if list_field in FIELD_EXPRESSIONS:
+                db_field = FIELD_EXPRESSIONS[list_field]
+                sub_fields = []
+            elif sub_fields:
                 db_field += ' ->> ?'
             if table_alias:
                 db_field = f"{table_alias}.{db_field}"

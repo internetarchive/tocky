@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Review Description | Tocky</title>
+
+    <script>
+        // Do this early to avoid flash of light theme
+        if (localStorage.getItem('tocky--dark-mode') === 'true') {
+            document.documentElement.classList.add('tocky-dark-mode');
+        }
+        window.TOCKY_CONF = [[ TOCKY_PUBLIC_CONFIG_JSON|safe ]];
+    </script>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fomantic-ui@2.9.4/dist/semantic.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/primeicons@7.0.0/primeicons.css" />
+    <style>
+        [v-cloak] {
+            display: none !important;
+        }
+        html, body {
+            background-color: var(--p-content-background);
+        }
+        html.tocky-dark-mode {
+            color-scheme: dark;
+        }
+
+        #app {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        #app > main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        .main-split {
+            display: flex;
+            flex: 1;
+            gap: 1rem;
+            overflow: hidden;
+        }
+        .main-split > * {
+            flex: 1;
+            min-width: 0;
+        }
+        .pages-panel {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .pages-panel .p-tabpanels {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .pages-panel .book-panel {
+            height: 100%;
+        }
+        .pages-panel iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+        .editor-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            overflow-y: auto;
+            padding: 1rem 1rem 1rem 0;
+        }
+        .editor-panel textarea {
+            width: 100%;
+            font-family: inherit;
+        }
+        .ol-description {
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+            opacity: 0.85;
+        }
+        .author-bio + .author-bio {
+            margin-top: 1rem;
+        }
+        .author-bio__leafs {
+            opacity: 0.7;
+            margin-left: 0.5ch;
+        }
+        .author-bio__text {
+            white-space: pre-wrap;
+        }
+        .reviews blockquote {
+            margin: 0 0 0.5rem 0;
+            padding-left: 0.75rem;
+            border-left: 3px solid var(--p-content-border-color);
+        }
+        .toolbar {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app" v-cloak>
+        <tocky-header></tocky-header>
+
+        <main v-if="!job" class="ui container" style="padding: 2rem 0; display: block;">
+            <p-message v-if="loadError" severity="error">{{ loadError }}</p-message>
+            <p-button v-else label="Get next description to review" @click="getNextJob" :loading="loading"></p-button>
+        </main>
+
+        <main v-else>
+        <div class="main-split">
+            <p-tabs class="pages-panel" value="pages">
+                <p-tab-list>
+                    <p-tab value="pages">Pages</p-tab>
+                    <p-tab value="ocr">OCR Text</p-tab>
+                    <p-tab value="book">Book</p-tab>
+                    <p-tab value="json">JSON</p-tab>
+                </p-tab-list>
+                <p-tab-panels>
+                    <p-tab-panel value="pages" v-if="!config.authenticated">
+                        <p-message style="margin: 10px">
+                            Set your authentication key to view the book pages.
+                        </p-message>
+                    </p-tab-panel>
+                    <p-tab-panel value="pages" v-else>
+                        <p v-if="job.record.description_leafs?.length">
+                            The description was taken from the highlighted
+                            {{ job.record.description_leafs.length === 1 ? 'page' : 'pages' }}
+                            (leaf {{ job.record.description_leafs.join(', ') }}).
+                        </p>
+                        <tocky-page-selector
+                            :model-value="job.record.pages"
+                            :get-image-url="getImageUrl"
+                            :ia-id="job.record.ocaid"
+                            :context="false"
+                            :readonly="true"
+                            layout="vertical"
+                            :ocr="parsedOcr"
+                            :highlighted-leafs="job.record.description_leafs || []"
+                        ></tocky-page-selector>
+                    </p-tab-panel>
+                    <p-tab-panel value="ocr">
+                        <tocky-ocr-text :pages="job.record.flat_ocr || []" :labels="pageLabels"></tocky-ocr-text>
+                    </p-tab-panel>
+                    <p-tab-panel value="book" class="book-panel">
+                        <iframe :src="bookEmbedUrl"></iframe>
+                    </p-tab-panel>
+                    <p-tab-panel value="json">
+                        <pre>{{ jobJson }}</pre>
+                    </p-tab-panel>
+                </p-tab-panels>
+            </p-tabs>
+
+            <div class="editor-panel">
+                <p-message v-if="job.record.error" severity="error">{{ job.record.error }}</p-message>
+
+                <p-fieldset legend="Current Open Library description" :toggleable="true" collapsed>
+                    <div v-if="olRecord === null">Loading…</div>
+                    <div v-else-if="olRecord.key?.startsWith('/books/ia:')">This book isn't in Open Library yet.</div>
+                    <div v-else-if="!olDescription"><em>None</em></div>
+                    <div v-else class="ol-description">{{ olDescription }}</div>
+                </p-fieldset>
+
+                <p-fieldset legend="Extracted description" :toggleable="true">
+                    <textarea v-model="correctedDescription" rows="14" placeholder="No description found"></textarea>
+                    <p-button
+                        v-if="correctedDescription !== (job.record.description || '')"
+                        text
+                        size="small"
+                        label="Reset to extracted"
+                        @click="correctedDescription = job.record.description || ''"
+                    ></p-button>
+                </p-fieldset>
+
+                <p-fieldset v-if="job.record.author_bios?.length" :legend="`About the author${job.record.author_bios.length > 1 ? 's' : ''} (${job.record.author_bios.length})`" :toggleable="true" class="author-bios">
+                    <div v-for="authorBio in job.record.author_bios" class="author-bio">
+                        <div>
+                            <strong>{{ authorBio.name || 'Unknown' }}</strong>
+                            <span v-if="authorBio.leafs?.length" class="author-bio__leafs">(leaf {{ authorBio.leafs.join(', ') }})</span>
+                        </div>
+                        <div class="author-bio__text">{{ authorBio.bio }}</div>
+                    </div>
+                </p-fieldset>
+
+                <p-fieldset v-if="job.record.reviews?.length" :legend="`Reviews (${job.record.reviews.length})`" :toggleable="true" collapsed class="reviews">
+                    <blockquote v-for="review in job.record.reviews">
+                        “{{ review.quote }}”
+                        <div v-if="review.attribution"><em>— {{ review.attribution }}</em></div>
+                    </blockquote>
+                </p-fieldset>
+
+                <div class="toolbar">
+                    <p-select
+                        v-model="job.record.human_validation"
+                        :options="validationOptions"
+                        placeholder="Select Validation"
+                        style="min-width: 20ch;"
+                    ></p-select>
+                    <p-input-text placeholder="Comment..." v-model="job.record.comment" style="flex: 1;"></p-input-text>
+                </div>
+                <p-toolbar>
+                    <template #start>
+                        <p-button label="Submit review" @click="submitReview" :loading="submitting"></p-button>
+                        <div style="width: 10px;"></div>
+                        <p-button
+                            :label="saveToOl.label"
+                            @click="saveToOL"
+                            :disabled="!correctedDescription.trim() || saveToOl.state === 'loading'"
+                            :loading="saveToOl.state === 'loading'"
+                            :icon="saveToOl.state === 'success' ? 'pi pi-check' : (saveToOl.state === 'error' ? 'pi pi-exclamation-triangle' : null)"
+                            v-tooltip.top="saveToOl.error"
+                        ></p-button>
+                    </template>
+                    <template #end>
+                        <p-button label="Get next description" @click="getNextJob" :loading="loading"></p-button>
+                    </template>
+                </p-toolbar>
+                <tocky-expenses-table v-if="expenses" :value="expenses"></tocky-expenses-table>
+            </div>
+        </div>
+        </main>
+
+        <p-toolbar>
+            <template #start v-if="job">
+                <div>
+                    ID: #{{ job.id }}
+                    <p-button
+                        v-if="job.batch_id"
+                        outlined
+                        size="small"
+                        rounded
+                        as="a"
+                        :href="`[[ TOCKY_APPLICATION_ROOT ]]/list#batch_id=${job.batch_id}`"
+                    >Batch #{{ job.batch_id }}</p-button>
+                </div>
+                <p-divider layout="vertical"></p-divider>
+                <div>State: <tocky-state-tag :state="job.state" :error-details="job.record?.error"></tocky-state-tag></div>
+                <p-divider layout="vertical"></p-divider>
+                <div>IA ID: <tocky-ia-link :ocaid="job.record.ocaid"></tocky-ia-link></div>
+                <p-divider layout="vertical"></p-divider>
+                <div>Status: {{ job.record.status }}</div>
+            </template>
+        </p-toolbar>
+    </div>
+
+    <script src="https://unpkg.com/vue@3.5.48/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/primevue@4.0.5/umd/primevue.min.js"></script>
+    <script src="https://unpkg.com/@primevue/themes@4.0.5/umd/aura.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lodash@4.18.1/lodash.min.js"></script>
+    <script type="module">
+        import { OcrPage } from "[[ url_for('static', path='shared.js') ]]";
+
+        const ROOT = '[[ TOCKY_APPLICATION_ROOT ]]';
+        const idMatch = location.pathname.match(/\/review\/(\d+)$/);
+
+        /**
+         * OL stores descriptions either as a string or as a /type/text object
+         * @param {string | {value: string} | undefined} description
+         */
+        function olTextValue(description) {
+            return typeof description === 'string' ? description : description?.value;
+        }
+
+        window.app = Vue.createApp({
+            data() {
+                return {
+                    specificId: idMatch ? parseFloat(idMatch[1]) : null,
+                    job: null,
+                    expenses: null,
+                    loading: false,
+                    loadError: null,
+                    correctedDescription: '',
+                    /** The edition record from openlibrary.org; null while loading */
+                    olRecord: null,
+                    submitting: false,
+                    config: TockyShared.config,
+                    saveToOl: {
+                        /** @type {'init' | 'loading' | 'success' | 'error'} */
+                        state: 'init',
+                        error: null,
+                        get label() {
+                            if (this.state === 'success') return 'Saved to Open Library';
+                            if (this.state === 'error') return 'Error saving to Open Library';
+                            return 'Save to Open Library';
+                        },
+                    },
+                    validationOptions: [
+                        'Perfect',
+                        'Near Perfect',
+                        'Good',
+                        'Ok',
+                        'Safe Wrong',
+                        'Incomplete',
+                        'Wrong',
+                    ],
+                };
+            },
+
+            computed: {
+                /** @returns {(OcrPage | null)[]} One per page read; null where the page has no OCR */
+                parsedOcr() {
+                    return (this.job?.record.raw_ocr || []).map(
+                        (xml, i) => xml ? new OcrPage(xml, this.job.record.pages[i]) : null
+                    );
+                },
+                pageLabels() {
+                    return (this.job?.record.pages || []).map((leaf, i) => {
+                        const pageType = this.job.record.page_types?.[i];
+                        return `Leaf ${leaf}${pageType ? ` (${pageType})` : ''}`;
+                    });
+                },
+                bookEmbedUrl() {
+                    const { ocaid, description_leafs, author_bios } = this.job.record;
+                    const leaf = description_leafs?.[0] ?? author_bios?.[0]?.leafs?.[0];
+                    return `https://archive.org/embed/${ocaid}?admin=1${leaf != null ? `#page/leaf${leaf}` : ''}`;
+                },
+                /** The job without its page OCR, which the OCR tabs already show */
+                jobJson() {
+                    const { raw_ocr, flat_ocr, ...record } = this.job.record;
+                    return JSON.stringify({ ...this.job, record }, null, '  ');
+                },
+                olDescription() {
+                    return olTextValue(this.olRecord?.description);
+                },
+            },
+
+            async mounted() {
+                if (this.specificId) {
+                    const params = new URLSearchParams({ id: this.specificId, flat_ocr: true, expenses: true });
+                    const resp = await fetch(`${ROOT}/api/list?${params}`).then((r) => r.json());
+                    if (!resp.length) {
+                        this.loadError = `Job ${this.specificId} not found`;
+                        return;
+                    }
+                    this.loadJob(resp[0]);
+                }
+            },
+
+            methods: {
+                getImageUrl(leafNumber) {
+                    return `${ROOT}/job_img?id=${this.job.id}&leaf=${leafNumber}`;
+                },
+
+                async scrollToDescriptionPage() {
+                    const firstLeaf = this.job.record.description_leafs?.[0];
+                    if (firstLeaf === undefined) return;
+                    const index = this.job.record.pages.indexOf(firstLeaf);
+                    await this.$nextTick();
+                    // The pages have no height until their images load, so wait for the ones above
+                    // the target (they all start loading at once while the list is collapsed)
+                    const imagesAbove = Array.from(document.querySelectorAll('.tocky-page-selector__page img')).slice(0, index + 1);
+                    await Promise.race([
+                        Promise.all(imagesAbove.map((img) => img.complete || new Promise((resolve) => {
+                            img.addEventListener('load', resolve, { once: true });
+                            img.addEventListener('error', resolve, { once: true });
+                        }))),
+                        new Promise((resolve) => setTimeout(resolve, 10_000)),
+                    ]);
+                    document.querySelectorAll('.tocky-page-selector__page')[index]?.scrollIntoView({ block: 'start' });
+                },
+
+                loadJob(dbRecord) {
+                    if (this.specificId !== dbRecord.id) {
+                        history.pushState({}, '', `${ROOT}/review/${dbRecord.id}`);
+                    }
+                    this.specificId = dbRecord.id;
+                    this.expenses = dbRecord.expenses || null;
+                    delete dbRecord.expenses;
+                    this.job = dbRecord;
+                    this.correctedDescription = dbRecord.record.corrected_description ?? dbRecord.record.description ?? '';
+                    this.saveToOl.state = 'init';
+                    this.saveToOl.error = null;
+                    this.fetchOlRecord();
+                    this.scrollToDescriptionPage();
+                },
+
+                async fetchOlRecord() {
+                    this.olRecord = null;
+                    // Always read the edition from prod, like the TOC review page
+                    this.olRecord = await fetch(`https://openlibrary.org/ia/${this.job.record.ocaid}.json`).then((r) => r.json());
+                },
+
+                async getNextJob() {
+                    if (!TockyShared.getApiKey(true)) {
+                        return;
+                    }
+                    this.loading = true;
+                    try {
+                        const params = new URLSearchParams({ job_type: 'description' });
+                        const assignee = TockyShared.getActiveUserName();
+                        if (assignee) params.append('assignee', assignee);
+                        if (this.job) params.append('last_id', this.job.id);
+
+                        const next = await fetch(`${ROOT}/pop?${params}`, {
+                            headers: { 'X-API-Key': TockyShared.getApiKey(false) },
+                        }).then((r) => r.json());
+                        if (!next) {
+                            alert("No more descriptions to review right now!");
+                            return;
+                        }
+                        // /pop doesn't include the flattened OCR or expenses, so reload the job
+                        const full = await fetch(`${ROOT}/api/list?${new URLSearchParams({ id: next.id, flat_ocr: true, expenses: true })}`).then((r) => r.json());
+                        this.loadJob(full[0]);
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                async submitReview() {
+                    if (!TockyShared.getApiKey(true)) {
+                        return;
+                    }
+                    this.submitting = true;
+                    try {
+                        const body = { ...this.job.record, state: 'Done' };
+                        delete body.flat_ocr;
+                        if (this.correctedDescription !== (this.job.record.description || '')) {
+                            body.corrected_description = this.correctedDescription;
+                        } else {
+                            delete body.corrected_description;
+                        }
+                        const params = new URLSearchParams();
+                        const assignee = TockyShared.getActiveUserName();
+                        if (assignee) params.append('assignee', assignee);
+                        const resp = await fetch(`${ROOT}/update/${this.job.id}?${params}`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-API-Key': TockyShared.getApiKey(false),
+                            },
+                            body: JSON.stringify(body),
+                        });
+                        if (!resp.ok) {
+                            throw new Error(`Failed to submit: ${resp.status} ${resp.statusText}`);
+                        }
+                        this.job.state = 'Done';
+                        this.job.record = { ...body, flat_ocr: this.job.record.flat_ocr };
+                    } catch (e) {
+                        alert(e.message);
+                    } finally {
+                        this.submitting = false;
+                    }
+                },
+
+                async saveToOL() {
+                    this.saveToOl.state = 'loading';
+                    this.saveToOl.error = null;
+                    try {
+                        // Always fetch the latest record right before saving
+                        const rec = await fetch(`https://openlibrary.org/ia/${this.job.record.ocaid}.json`).then((r) => r.json());
+                        if (rec.key.startsWith('/books/ia:')) {
+                            throw new Error("This book isn't in Open Library yet.");
+                        }
+                        const existing = olTextValue(rec.description);
+                        if (existing && existing.trim() !== this.correctedDescription.trim()
+                            && !confirm('This edition already has a description. Replace it?')) {
+                            this.saveToOl.state = 'init';
+                            return;
+                        }
+
+                        rec.description = { type: '/type/text', value: this.correctedDescription.trim() };
+                        rec._comment = 'Add description from Tocky';
+                        // Relative URL: this must go to the OL instance Tocky is served from
+                        const resp = await fetch(`${rec.key}.json`, {
+                            method: 'PUT',
+                            credentials: 'include',
+                            body: JSON.stringify(rec),
+                        });
+                        if (!resp.ok) {
+                            throw new Error(`Failed to save to OL: ${resp.status} ${resp.statusText}`);
+                        }
+                        this.saveToOl.state = 'success';
+                        this.olRecord = rec;
+                    } catch (e) {
+                        console.error(e);
+                        this.saveToOl.state = 'error';
+                        this.saveToOl.error = e.message;
+                    }
+                },
+            },
+        });
+
+        TockyShared.registerComponents(window.app);
+        window.app.mount("#app");
+    </script>
+</body>
+
+</html>

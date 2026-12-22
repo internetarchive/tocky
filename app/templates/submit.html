@@ -77,6 +77,17 @@
     <div id="app" v-cloak>
         <tocky-header></tocky-header>
         <form class="ui container">
+            <p-fieldset legend="Job Type">
+                <p-select-button
+                    v-model="jobType"
+                    :options="jobTypeOptions"
+                    option-label="name"
+                    option-value="value"
+                    :allow-empty="false"
+                ></p-select-button>
+                <p>{{ JOB_TYPES[jobType].description }}</p>
+            </p-fieldset>
+
             <p-fieldset legend="Input Book(s)" :toggleable="true">
                 <p-tabs :value="inputType" @update:value="inputType = $event">
                     <p-tab-list>
@@ -275,6 +286,7 @@
                 </p-tabs>
             </p-fieldset>
 
+            <template v-if="jobType === 'toc'">
             <p-fieldset legend="Detector Options" :toggleable="true" collapsed>
                 <p>
                     Given a book, this phase is responsible for finding the pages that contain
@@ -459,19 +471,61 @@
                     </div>
                 </p-fieldset>
             </p-fieldset>
+            </template>
+
+            <p-fieldset legend="Description Extractor Options" :toggleable="true" v-if="jobType === 'description'">
+                <p>{{ descriptionExtractor.description }}</p>
+                <div class="flex-row">
+                    <p-float-label>
+                        <p-select v-model="descriptionExtractor.options.model.value" :options="descriptionExtractor.options.model.options"></p-select>
+                        <label>Model</label>
+                    </p-float-label>
+                    <p-float-label>
+                        <p-input-number v-model="descriptionExtractor.options.first_pages.value" mode="decimal" :min="0" :max="30"></p-input-number>
+                        <label>First Pages <i class="ui icon question circle outline" v-tooltip="`How many pages to read from the start of the book.`"></i></label>
+                    </p-float-label>
+                    <p-float-label>
+                        <p-input-number v-model="descriptionExtractor.options.last_pages.value" mode="decimal" :min="0" :max="30"></p-input-number>
+                        <label>Last Pages <i class="ui icon question circle outline" v-tooltip="`How many pages to read from the end of the book.`"></i></label>
+                    </p-float-label>
+                </div>
+                <div class="flex-row">
+                    <label>
+                        <p-checkbox v-model="descriptionExtractor.options.redo_ocr.value" :binary="true"></p-checkbox>
+                        Redo OCR <i class="ui icon question circle outline" v-tooltip="`Re-generate the OCR of every page read, rather than using archive.org's. Slower, but can read covers better.`"></i>
+                    </label>
+                    <p-float-label>
+                        <p-select
+                            overlay-class="block-options"
+                            v-model="descriptionExtractor.options.ocr_engine.value"
+                            :options="descriptionExtractor.options.ocr_engine.options"
+                            :disabled="!descriptionExtractor.options.redo_ocr.value"
+                            option-disabled="disabled"
+                            option-label="name"
+                            option-value="name"
+                        >
+                            <template #option="{ option }">
+                                <div style="font-weight: bold">{{ option.name }}</div>
+                                <div v-if="option.reason">{{ option.reason }}</div>
+                            </template>
+                        </p-select>
+                        <label>OCR Engine</label>
+                    </p-float-label>
+                </div>
+            </p-fieldset>
 
             <footer class="ui segment basic center">
                 <p-message severity="error" v-if="state === 'Errored'">
                     <p>{{ error }}</p>
                 </p-message>
 
-                <p-message severity="error" v-if="response && !response.detector.results.success">
+                <p-message severity="error" v-if="response?.detector?.results && !response.detector.results.success">
                     <details>
                         <summary>Error in Detector: <code>{{ response.detector.results.error }}</code></summary>
                         <pre>{{ response.detector.results.traceback }}</pre>
                     </details>
                 </p-message>
-                <p-message severity="success" v-else-if="response && response.detector.results.success">
+                <p-message severity="success" v-else-if="response?.detector?.results?.success">
                     Detector Success: {{ response.detector.results.result }}
                 </p-message>
 
@@ -556,6 +610,12 @@
                     DETECTORS: TockyShared.DETECTORS,
                     detector: TockyShared.DEFAULT_DETECTOR,
                     detector_options: Object.values(TockyShared.DETECTORS),
+
+                    JOB_TYPES: TockyShared.JOB_TYPES,
+                    /** @type {'toc' | 'description'} */
+                    jobType: new URLSearchParams(window.location.search).get('job_type') === 'description' ? 'description' : 'toc',
+                    jobTypeOptions: Object.values(TockyShared.JOB_TYPES),
+                    descriptionExtractor: TockyShared.DESCRIPTION_EXTRACTOR,
 
                     EXTRACTORS: TockyShared.EXTRACTORS,
                     extractor: TockyShared.DEFAULT_EXTRACTOR,
@@ -687,12 +747,15 @@
                         this.response = await TockyShared.apiSubmit('[[ TOCKY_APPLICATION_ROOT ]]', {
                             creator: TockyShared.getActiveUserName(),
                             ...body,
-                            detector: {
-                                type: this.detector.value
-                            },
-                            extractor: {
-                                type: this.extractor.value
-                            }
+                            job_type: this.jobType,
+                            ...(this.jobType === 'toc' ? {
+                                detector: {
+                                    type: this.detector.value
+                                },
+                                extractor: {
+                                    type: this.extractor.value
+                                },
+                            } : {}),
                         });
 
                         if (this.inputType === "batch") {

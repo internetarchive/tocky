@@ -13,6 +13,7 @@ from lxml import etree
 import pycountry
 from requests import HTTPError
 import concurrent.futures
+from dataclasses import dataclass
 from dotenv import load_dotenv
 import requests
 
@@ -47,6 +48,14 @@ class IaFileMetadata(TypedDict):
 class IaFullMetadata(TypedDict):
   metadata: IaMetadata
   files: list[IaFileMetadata]
+  server: str
+  """The datanode the item is on, e.g. 'ia800602.us.archive.org'"""
+  dir: str
+  """The item's path on that server, e.g. '/2/items/goody'"""
+  d1: NotRequired[str]
+  """The item's primary datanode"""
+  d2: NotRequired[str]
+  """The item's backup datanode"""
 
 def get_ia_metadata_field(ocaid: str, path: str) -> Any:
   return ia_session.get(f"https://archive.org/metadata/{ocaid}/{path.lstrip('/')}").json()['result']
@@ -220,6 +229,64 @@ def get_djvu_by_leaf_nums(djvu_url: str, start: int, end: int):
       yield leaf_num, elem
     if leaf_num > end:
       break
+
+@dataclass
+class OcrPage:
+  index: int
+  """Index of the page in the item's OCR (djvu XML)"""
+  leaf_num: int
+  page_type: str | None = None
+  """From the scandata, e.g. 'Cover', 'Title', 'Normal'"""
+
+
+def get_ocr_pages(ocaid: str) -> list[OcrPage]:
+  """
+  The pages that are in the item's OCR, in order. These are the scandata pages with
+  `addToAccessFormats` set; the djvu XML has one page per such leaf. Items without a
+  scandata file are assumed to have one OCR page per image.
+  """
+  metadata = get_ia_metadata(ocaid)
+  scandata_name = f'{ocaid}_scandata.xml'
+  if any(f['name'] == scandata_name for f in metadata['files']):
+    resp = ia_session.get(f'https://archive.org/download/{ocaid}/{scandata_name}')
+    resp.raise_for_status()
+    root = etree.fromstring(resp.content)
+    leaves = [
+      (int(page.get('leafNum')), page.findtext('pageType'))
+      for page in root.iterfind('.//page')
+      if (page.findtext('addToAccessFormats') or 'true').strip() == 'true'
+    ]
+    return [OcrPage(i, leaf_num, page_type) for i, (leaf_num, page_type) in enumerate(leaves)]
+
+  return [OcrPage(i, i) for i in range(int(metadata['metadata']['imagecount']))]
+
+
+def get_djvu_page_at_index(ocaid: str, index: int) -> str | None:
+  """
+  Fetch the djvu XML of a single OCR page, without downloading the item's whole djvu
+  XML. Returns None if the index is past the end of the OCR.
+  """
+  metadata = get_ia_metadata(ocaid)
+  # The metadata is cached for the process's lifetime, so its server may since have gone down
+  servers = [s for s in dict.fromkeys([metadata['server'], metadata.get('d1'), metadata.get('d2')]) if s]
+  for i, server in enumerate(servers):
+    try:
+      resp = ia_session.get(
+        f"https://{server}/BookReader/BookReaderGetTextWrapper.php",
+        params={
+          'path': f"{metadata['dir']}/{ocaid}_djvu.xml",
+          'mode': 'djvu_xml',
+          'page': index,
+        },
+      )
+      resp.raise_for_status()
+      break
+    except requests.RequestException:
+      if i == len(servers) - 1:
+        raise
+  # Drop the XML declaration: lxml refuses str input that declares an encoding
+  return re.sub(r'^\s*<\?xml[^>]*\?>\s*', '', resp.text) or None
+
 
 class IaLiteMetadata(TypedDict):
   identifier: str
